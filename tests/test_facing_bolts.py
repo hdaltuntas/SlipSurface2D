@@ -98,9 +98,7 @@ def test_vertical_bored_pile_pattern():
     assert A == pytest.approx([30.0, 5.0])
     assert B == pytest.approx([30.0, 5.0 - 14.0])
     p = acads_1a_project()
-    p.support_types = [
-        SupportType("Fore", "bored_pile", spacing=2.5, pile_shear=500, length=14.0)
-    ]
+    p.support_types = [SupportType("Fore", "bored_pile", spacing=2.5, pile_shear=500, length=14.0)]
     p.support_patterns = [
         {
             "p1": [21, 0.5],

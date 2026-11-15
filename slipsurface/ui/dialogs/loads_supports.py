@@ -521,9 +521,7 @@ class SupportEditDialog(QDialog):
         if self._syncing:
             return
         self._syncing = True
-        length, angle, x_sign = support_metrics(
-            (V(self.ax), V(self.ay)), (V(self.bx), V(self.by))
-        )
+        length, angle, x_sign = support_metrics((V(self.ax), V(self.ay)), (V(self.bx), V(self.by)))
         self._x_sign = x_sign
         set_stored(self.length, length)
         set_stored(self.angle, angle)
@@ -533,9 +531,7 @@ class SupportEditDialog(QDialog):
         if self._syncing:
             return
         self._syncing = True
-        bx, by = support_end(
-            (V(self.ax), V(self.ay)), V(self.length), V(self.angle), self._x_sign
-        )
+        bx, by = support_end((V(self.ax), V(self.ay)), V(self.length), V(self.angle), self._x_sign)
         set_stored(self.bx, bx)
         set_stored(self.by, by)
         self._syncing = False
