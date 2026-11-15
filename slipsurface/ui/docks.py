@@ -142,8 +142,8 @@ class DocumentViewer(QWidget):
                     it = QTreeWidgetItem(
                         [
                             (
-                                f"Bolt pattern {i + 1}: {pt['type']}, @{pt['spacing']:g} m, "
-                                f"{pt.get('angle', 15):g}°"
+                                f"Anchor pattern {i + 1}: {pt['type']}, @{pt['spacing']:g} m, "
+                                f"L={pt.get('length', 0):g} m, {pt.get('angle', 15):g}°"
                             )
                         ]
                     )

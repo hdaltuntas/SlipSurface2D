@@ -74,7 +74,7 @@ def test_pdf_with_figures_supports_and_facing(tmp_path):
     txt = _text(out)
     assert n >= 6
     for s in (
-        "Bolt / anchor patterns",
+        "Anchor / pile patterns",
         "Facing types",
         "Mobilised support forces",
         "Figure 1",

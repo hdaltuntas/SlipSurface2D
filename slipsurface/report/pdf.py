@@ -1208,7 +1208,7 @@ class _Builder:
                 )
                 strength = (
                     _g(t.pile_shear) + " " + "(shear)"
-                    if kind == "micro_pile"
+                    if kind in ("micro_pile", "bored_pile")
                     else _g(t.tensile)
                     + (f" ×{t.coverage:g}%" if kind == "geosynthetic" and t.coverage != 100 else "")
                 )
@@ -1309,7 +1309,7 @@ class _Builder:
                     ],
                     rows,
                     [0.07, 0.23, 0.18, 0.1, 0.1, 0.1, 0.1, 0.12],
-                    "Bolt / anchor patterns (equally spaced along the slope face)",
+                    "Anchor / pile patterns (equally spaced along the slope face)",
                     ["c", "l", "r", "r", "r", "r", "r", "r"],
                 )
         if p.facings:

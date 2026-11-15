@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from slipsurface.geometry import PolylineSurface, simple_slope
@@ -88,6 +89,39 @@ def test_bolt_direction_15_degrees():
     assert B2[0] < A2[0]
 
 
+def test_vertical_bored_pile_pattern():
+    from slipsurface.loads import SupportType
+    from slipsurface.project import acads_1a_project
+
+    g, _ = acads()
+    A, B = bolt_at(g, 30.0, 90.0, 14.0)
+    assert A == pytest.approx([30.0, 5.0])
+    assert B == pytest.approx([30.0, 5.0 - 14.0])
+    p = acads_1a_project()
+    p.support_types = [
+        SupportType("Fore", "bored_pile", spacing=2.5, pile_shear=500, length=14.0)
+    ]
+    p.support_patterns = [
+        {
+            "p1": [21, 0.5],
+            "p2": [39, 9.5],
+            "spacing": 3.0,
+            "offset": 0.0,
+            "angle": 90.0,
+            "length": 14.0,
+            "type": "Fore",
+        }
+    ]
+    bolts = p.pattern_bolts(p.support_patterns[0], p.build_geometry())
+    assert bolts
+    for a, b in bolts:
+        assert a[0] == pytest.approx(b[0])
+        assert float(np.hypot(b[0] - a[0], b[1] - a[1])) == pytest.approx(14.0)
+    ls = p.load_set()
+    assert len(ls.supports) == len(bolts)
+    assert ls.supports[0].stype.kind == "bored_pile"
+
+
 def test_pattern_positions_follow_arc_length():
     g, _ = acads()
     xs = pattern_positions(g, 20, 40, spacing=math.hypot(4, 2), offset=0.0)
@@ -135,4 +169,4 @@ def test_project_patterns_and_facings_roundtrip_and_analysis():
     r = run_analysis(p)
     assert r.results["bishop"].fos > run_analysis(base).results["bishop"].fos
     txt = report_text(r)
-    assert "Bolt patterns" in txt and "Facings" in txt
+    assert "Anchor / pile patterns" in txt and "Facings" in txt

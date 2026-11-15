@@ -1,4 +1,4 @@
-"""Dialogs: shotcrete facing types, bolt pattern, annotation properties."""
+"""Dialogs: shotcrete facing types, anchor / pile pattern, annotation properties."""
 
 from __future__ import annotations
 
@@ -330,7 +330,7 @@ class FacingEditDialog(QDialog):
 class PatternDialog(QDialog):
     def __init__(self, pt: dict, type_names: list[str], count_fn=None, parent=None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Bolt / Anchor Pattern")
+        self.setWindowTitle("Anchor / Pile Pattern")
         self.pt = pt
         self.count_fn = count_fn
         self.type = QComboBox()
@@ -340,7 +340,7 @@ class PatternDialog(QDialog):
         self.x2 = _spin(-1e6, 1e6, 3, pt["p2"][0], " m")
         self.spacing = _spin(0.1, 100, 3, pt.get("spacing", 2.0), " m")
         self.offset = _spin(0, 100, 3, pt.get("offset", 1.0), " m")
-        self.angle = _spin(-89, 89, 1, pt.get("angle", 15.0), " °")
+        self.angle = _spin(-90, 90, 1, pt.get("angle", 15.0), " °")
         self.length = _spin(0.1, 200, 2, pt.get("length", 12.0), " m")
         self.count = QLabel()
         self.count.setProperty("emphasis", True)
@@ -349,14 +349,15 @@ class PatternDialog(QDialog):
         f.addRow("Start x₁:", self.x1)
         f.addRow("End x₂:", self.x2)
         f.addRow("Spacing (along the slope face):", self.spacing)
-        f.addRow("First bolt offset:", self.offset)
+        f.addRow("First offset:", self.offset)
         f.addRow("Inclination (below horizontal):", self.angle)
-        f.addRow("Length:", self.length)
-        f.addRow("Number of bolts:", self.count)
+        f.addRow("Length (each support):", self.length)
+        f.addRow("Number of supports:", self.count)
         note = QLabel(
-            "Bolts are placed at equal spacing along the ground surface from x₁, "
-            "heads on the surface, pointing into the slope. The out-of-plane spacing "
-            "is set in the support type."
+            "Supports are placed at equal spacing along the ground from x₁, heads on "
+            "the surface, pointing into the slope. 15° is a typical anchor; 90° is a "
+            "vertical pile. Length is the length of each support. Out-of-plane spacing "
+            "is set on the support type."
         )
         note.setWordWrap(True)
         note.setProperty("note", True)

@@ -362,13 +362,18 @@ def report_text(r: AnalysisResults) -> str:
                     f"angle {ld.get('angle', 270):g}°"
                 )
     if p.supports or p.support_patterns:
-        from slipsurface.loads import SUPPORT_KINDS
+        from slipsurface.loads import PILE_KINDS, SUPPORT_KINDS
 
         L += ["", "Support types", "-" * 60]
         for t in p.support_types:
+            cap = (
+                f"shear {t.pile_shear:g} kN"
+                if t.kind in PILE_KINDS
+                else f"tensile {t.tensile:g} kN"
+            )
             L.append(
                 f"{t.name:16s} {SUPPORT_KINDS[t.kind]:30s} spacing {t.spacing:g} m  "
-                f"tensile {t.tensile:g} kN  "
+                f"{cap}  "
                 f"{('passive' if t.application == 'passive' else 'active')}"
             )
         L += ["", "Supports", "-" * 60]
@@ -445,7 +450,7 @@ def report_text(r: AnalysisResults) -> str:
                 f"  {f['type']}: x = {min(f['x1'], f['x2']):.2f} – {max(f['x1'], f['x2']):.2f}"
             )
     if p.support_patterns:
-        L += ["", "Bolt patterns", "-" * 60]
+        L += ["", "Anchor / pile patterns", "-" * 60]
         for i, pt in enumerate(p.support_patterns, 1):
             L.append(
                 f"{i:2d}. {pt['type']}: x = {pt['p1'][0]:.2f} – {pt['p2'][0]:.2f}, "

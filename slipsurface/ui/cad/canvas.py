@@ -32,6 +32,7 @@ from PySide6.QtWidgets import QMenu, QToolTip, QWidget
 
 from slipsurface.geometry import slip_extent
 from slipsurface.lem import method_name
+from slipsurface.loads import PILE_KINDS
 from slipsurface.project import DEFAULT_DISPLAY, Project
 from slipsurface.ui.cad.model import entities, point_segment_distance, segment_intersection
 
@@ -914,8 +915,8 @@ class CadCanvas(QWidget):
         pen = QPen(col, 2.0 + (1 if sel else 0))
         if kind in ("geotextile", "geosynthetic"):
             pen.setStyle(Qt.DashLine)
-        if kind == "micro_pile":
-            pen.setWidthF(4.0 + (1 if sel else 0))
+        if kind in PILE_KINDS:
+            pen.setWidthF((5.5 if kind == "bored_pile" else 4.0) + (1 if sel else 0))
         p.setPen(pen)
         p.drawLine(A, B)
         L = math.hypot(B.x() - A.x(), B.y() - A.y()) or 1.0
@@ -936,7 +937,13 @@ class CadCanvas(QWidget):
             p.setPen(QPen(col, 1.5))
             p.setBrush(QColor("white"))
             p.drawEllipse(B, 4, 4)
-        if kind not in ("geotextile", "geosynthetic"):  # head plate
+        if kind == "bored_pile":  # larger shaft: cap at the head, open toe
+            p.setPen(QPen(col, 1.5))
+            p.setBrush(col)
+            p.drawEllipse(A, 6, 6)
+            p.setBrush(QColor("white"))
+            p.drawEllipse(B, 5, 5)
+        if kind not in ("geotextile", "geosynthetic", "bored_pile"):  # head plate
             p.setPen(QPen(col, 3))
             p.drawLine(A + QPointF(nx * 6, ny * 6), A - QPointF(nx * 6, ny * 6))
         if kind == "end_anchored":

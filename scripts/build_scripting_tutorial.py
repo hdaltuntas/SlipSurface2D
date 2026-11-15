@@ -116,13 +116,13 @@ FIELD_HELP: dict[str, dict[str, str]] = {
         "application": "active (force reduces driving) or passive (force divided by F).",
         "orientation": "parallel, tangent or perpendicular force direction.",
         "color": "Drawing colour.",
-        "length": "Default length of automatically placed bolts (m).",
+        "length": "Default length of automatically placed anchors or piles (m).",
         "coverage": "Geosynthetic strip coverage (%).",
         "anchorage": "Geosynthetic anchorage: none, face, embedded or both.",
         "adhesion": "Geosynthetic interface adhesion (kPa).",
         "interface_friction": "Geosynthetic interface friction angle (deg).",
         "overburden_gamma": "Unit weight for the geosynthetic overburden stress (kN/m3).",
-        "pile_shear": "Shear strength of one micro-pile (kN).",
+        "pile_shear": "Shear strength of one micro-pile or bored pile (kN).",
     },
     "FacingType": {
         "name": "Unique name; facings refer to it.",
@@ -592,8 +592,8 @@ project.groundwater.ru = 0.25""",
     # 8 ---------------------------------------------------------------
     chapter(
         "Supports",
-        "Define support types once, then place single supports or automatic bolt patterns "
-        "that refer to them by name.",
+        "Define support types once, then place single supports or automatic anchor / pile "
+        "patterns that refer to them by name.",
     )
     s.append(
         table(
@@ -612,16 +612,22 @@ project.groundwater.ru = 0.25""",
             + ": <b>a</b> is the head on the slope face, <b>b</b> the end inside the slope."
         )
     )
-    h2("Bolt patterns — project.support_patterns")
+    h2("Anchor / pile patterns — project.support_patterns")
     s.append(
         table(
             ["Key", "Meaning"],
             [
-                ["p1, p2", "[x, y] points; bolts are placed on the ground between their x values."],
-                ["spacing", "Distance between bolts along the slope (m, > 0)."],
-                ["offset", "Distance of the first bolt from p1 (m, default 0)."],
-                ["angle", "Inclination below horizontal (deg, default 15)."],
-                ["length", "Bolt length (m, > 0)."],
+                [
+                    "p1, p2",
+                    "[x, y] points; supports are placed on the ground between their x values.",
+                ],
+                ["spacing", "Distance between supports along the slope (m, > 0)."],
+                ["offset", "Distance of the first support from p1 (m, default 0)."],
+                [
+                    "angle",
+                    "Inclination below horizontal (deg, default 15; 90 = vertical pile).",
+                ],
+                ["length", "Length of each support (m, > 0)."],
                 ["type", "Name of a SupportType."],
             ],
             [1.6, 8],
@@ -652,10 +658,16 @@ project.support_patterns = [
     SupportType(name="Geogrid", kind="geosynthetic", tensile=80, coverage=100,
                 anchorage="embedded", interface_friction=28),
     SupportType(name="Pile", kind="micro_pile", spacing=1.2, pile_shear=150),
+    SupportType(name="Bored", kind="bored_pile", spacing=2.5, pile_shear=800,
+                orientation="tangent", application="passive", length=16),
 ]
 project.supports = [
     {"a": [22, 1], "b": [55, 1], "type": "Geogrid"},
     {"a": [35, 7.5], "b": [35, -6], "type": "Pile"},
+]
+project.support_patterns = [
+    {"p1": [20, 0], "p2": [40, 10], "spacing": 3, "offset": 1,
+     "angle": 90, "length": 16, "type": "Bored"},
 ]""",
         )
     )

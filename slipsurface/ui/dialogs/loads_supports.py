@@ -28,7 +28,14 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from slipsurface.loads import ANCHORAGES, SUPPORT_KINDS, SupportType
+from slipsurface.loads import (
+    ANCHORAGES,
+    PILE_KINDS,
+    SUPPORT_KINDS,
+    SupportType,
+    support_end,
+    support_metrics,
+)
 from slipsurface.ui.dialogs.misc import set_stored, stored_value as V
 from slipsurface.ui.icons import color_icon
 
@@ -165,9 +172,10 @@ FORMULAS = {
         "= γ·depth (no pullout at an anchored end)"
     ),
     "micro_pile": "T = pile shear strength / spacing  (where it crosses the slip surface)",
+    "bored_pile": "T = pile shear strength / spacing  (where it crosses the slip surface)",
 }
 FIELDS = {  # which inputs apply to which kind
-    "spacing": {"end_anchored", "grouted_tieback", "soil_nail", "micro_pile"},
+    "spacing": {"end_anchored", "grouted_tieback", "soil_nail", "micro_pile", "bored_pile"},
     "tensile": {"end_anchored", "grouted_tieback", "soil_nail", "geotextile", "geosynthetic"},
     "plate": {"soil_nail"},
     "bond_strength": {"grouted_tieback", "soil_nail"},
@@ -178,7 +186,7 @@ FIELDS = {  # which inputs apply to which kind
     "adhesion": {"geosynthetic"},
     "interface_friction": {"geosynthetic"},
     "overburden_gamma": {"geosynthetic"},
-    "pile_shear": {"micro_pile"},
+    "pile_shear": {"micro_pile", "bored_pile"},
 }
 
 
@@ -371,11 +379,14 @@ class SupportTypesDialog(QDialog):
             if kind in ("geotextile", "geosynthetic")
             else "Tensile Capacity:"
         )
+        self._rows["pile_shear"].setText(
+            "Bored-pile shear strength:" if kind == "bored_pile" else "Pile shear strength:"
+        )
 
     def _kind_changed(self, *_):
         if (
             not self._loading
-            and self.kind.currentData() == "micro_pile"
+            and self.kind.currentData() in PILE_KINDS
             and self.orient.currentData() == "parallel"
         ):
             self.orient.setCurrentIndex(self.orient.findData("tangent"))
@@ -471,6 +482,7 @@ class SupportEditDialog(QDialog):
     def __init__(self, sp: dict, type_names: list[str], parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Support")
+        self._syncing = False
         self.type = QComboBox()
         self.type.addItems(type_names)
         self.type.setCurrentText(sp["type"])
@@ -478,15 +490,55 @@ class SupportEditDialog(QDialog):
         self.ay = _spin(-1e6, 1e6, 3, sp["a"][1], " m")
         self.bx = _spin(-1e6, 1e6, 3, sp["b"][0], " m")
         self.by = _spin(-1e6, 1e6, 3, sp["b"][1], " m")
+        length, angle, x_sign = support_metrics(sp["a"], sp["b"])
+        self._x_sign = x_sign
+        self.length = _spin(0.01, 1e6, 3, length, " m")
+        self.angle = _spin(-90, 90, 1, angle, " °")
         f = QFormLayout()
         f.addRow("Support type:", self.type)
         f.addRow("Head A — x:", self.ax)
         f.addRow("Head A — y:", self.ay)
+        f.addRow("Length:", self.length)
+        f.addRow("Inclination (below horizontal):", self.angle)
         f.addRow("End B — x:", self.bx)
         f.addRow("End B — y:", self.by)
+        note = QLabel(
+            "Length and inclination set the end from the head: 0° is horizontal, "
+            "15° is a typical anchor, 90° is a vertical pile."
+        )
+        note.setWordWrap(True)
+        note.setProperty("note", True)
         lay = QVBoxLayout(self)
         lay.addLayout(f)
+        lay.addWidget(note)
         lay.addWidget(_buttons(self))
+        for w in (self.ax, self.ay, self.bx, self.by):
+            w.valueChanged.connect(self._from_ends)
+        self.length.valueChanged.connect(self._from_length)
+        self.angle.valueChanged.connect(self._from_length)
+
+    def _from_ends(self, *_):
+        if self._syncing:
+            return
+        self._syncing = True
+        length, angle, x_sign = support_metrics(
+            (V(self.ax), V(self.ay)), (V(self.bx), V(self.by))
+        )
+        self._x_sign = x_sign
+        set_stored(self.length, length)
+        set_stored(self.angle, angle)
+        self._syncing = False
+
+    def _from_length(self, *_):
+        if self._syncing:
+            return
+        self._syncing = True
+        bx, by = support_end(
+            (V(self.ax), V(self.ay)), V(self.length), V(self.angle), self._x_sign
+        )
+        set_stored(self.bx, bx)
+        set_stored(self.by, by)
+        self._syncing = False
 
     def apply_to(self, sp: dict) -> None:
         sp["type"] = self.type.currentText()

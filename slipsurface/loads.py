@@ -34,9 +34,10 @@ supports; geotextile/geosynthetic strengths are already per metre width.
                      embedded T = min(C tensile, P_in)    (embedded end anchored)
                      both     T = C tensile
   micro_pile       T = pile shear strength (the pile resists by shear)
+  bored_pile       T = pile shear strength (bored / CFA pile, typically vertical)
 Direction: "parallel" to the support (A -> B), "tangent" to the slip
 surface (opposing the sliding direction) or "perpendicular" to the support
-(micro-piles; the side that opposes sliding). Applied at I.
+(piles; the side that opposes sliding). Applied at I.
 """
 
 from __future__ import annotations
@@ -54,7 +55,9 @@ SUPPORT_KINDS = {
     "geotextile": "Geotextile",
     "geosynthetic": "Geosynthetic",
     "micro_pile": "Micro-pile",
+    "bored_pile": "Bored pile",
 }
+PILE_KINDS = frozenset({"micro_pile", "bored_pile"})
 ANCHORAGES = {
     "none": "None",
     "face": "Slope face",
@@ -104,14 +107,14 @@ class SupportType:
     application: str = "active"  # active | passive
     orientation: str = "parallel"  # parallel | tangent | perpendicular
     color: str = "#1f3d7a"
-    length: float = 12.0  # default length for automatically placed bolts [m]
+    length: float = 12.0  # default length for automatically placed anchors / piles [m]
     # geosynthetic
     coverage: float = 100.0  # strip coverage [%]
     anchorage: str = "none"  # none | face | embedded | both
     adhesion: float = 0.0  # interface adhesion [kPa]
     interface_friction: float = 25.0  # interface friction angle delta [deg]
     overburden_gamma: float = 19.0  # unit weight for the overburden stress [kN/m3]
-    # micro pile
+    # micro pile / bored pile
     pile_shear: float = 100.0  # shear strength of one pile [kN]
 
 
@@ -346,7 +349,7 @@ def support_capacity(
         if st.anchorage in ("none", "face"):
             cands.append((po_out if po_out is not None else np.inf, "pullout (outside)"))
         return min(cands, key=lambda c: c[0])
-    if st.kind == "micro_pile":
+    if st.kind in PILE_KINDS:
         return st.pile_shear, "pile shear strength"
     raise ValueError(f"unknown support kind {st.kind}")
 
@@ -554,6 +557,31 @@ def bolt_at(geom, x: float, angle_deg: float, length: float, failure_direction: 
     """(A, B) of a bolt with its head on the ground at x."""
     A = np.array([x, float(geom.ground_y(x))])
     return A, A + length * into_slope_direction(geom, x, angle_deg, failure_direction)
+
+
+def support_metrics(a, b) -> tuple[float, float, float]:
+    """Length, inclination below horizontal [deg], and sign of (Bx − Ax).
+
+    Inclination 90° is vertically down, −90° vertically up. The x-sign is +1
+    when B is to the right of A (or the support is vertical).
+    """
+    dx = float(b[0] - a[0])
+    dy = float(b[1] - a[1])
+    length = float(np.hypot(dx, dy))
+    if abs(dx) < 1e-12:
+        angle = 90.0 if dy <= 0 else -90.0
+    else:
+        angle = float(np.degrees(np.arctan2(-dy, abs(dx))))
+    return length, angle, 1.0 if dx >= 0 else -1.0
+
+
+def support_end(a, length: float, angle_deg: float, x_sign: float = 1.0):
+    """End B of a support with head A, length and inclination below horizontal."""
+    th = np.radians(angle_deg)
+    return (
+        float(a[0] + x_sign * length * np.cos(th)),
+        float(a[1] - length * np.sin(th)),
+    )
 
 
 def pattern_positions(geom, x1: float, x2: float, spacing: float, offset: float = 0.0):

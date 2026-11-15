@@ -8,13 +8,16 @@ import pytest
 from slipsurface.geometry import CircularSurface, PolylineSurface, simple_slope
 from slipsurface.lem import SliceOptions, analyze
 from slipsurface.loads import (
+    SUPPORT_KINDS,
     DistributedLoad,
     LineLoad,
     LoadSet,
     Support,
     SupportType,
     support_capacity,
+    support_end,
     support_intersection,
+    support_metrics,
 )
 from slipsurface.materials import MohrCoulomb
 
@@ -162,6 +165,32 @@ def test_support_capacities():
     st = SupportType(kind="geotextile", tensile=40, pullout=10)
     assert support_capacity(st, 1, 5)[0] == pytest.approx(10)
     assert support_capacity(st, 8, 9)[0] == pytest.approx(40)
+    for kind in ("micro_pile", "bored_pile"):
+        st = SupportType(kind=kind, pile_shear=420)
+        assert support_capacity(st, 2, 8) == (420, "pile shear strength")
+
+
+def test_every_support_kind_has_a_capacity():
+    for kind in SUPPORT_KINDS:
+        st = SupportType(
+            kind=kind,
+            pile_shear=10,
+            tensile=10,
+            pullout=1,
+            bond_strength=1,
+            bond_length=1,
+        )
+        T, gov = support_capacity(st, 2, 3, po_in=1.0, po_out=1.0)
+        assert T >= 0 and gov
+
+
+def test_support_metrics_and_end_roundtrip():
+    length, angle, sign = support_metrics((0.0, 10.0), (0.0, -6.0))
+    assert length == pytest.approx(16.0) and angle == pytest.approx(90.0) and sign == 1.0
+    assert support_end((10.0, 8.0), 16.0, 90.0) == pytest.approx((10.0, -8.0))
+    b = support_end((0.0, 0.0), 12.0, 15.0, x_sign=1.0)
+    L, ang, s = support_metrics((0.0, 0.0), b)
+    assert L == pytest.approx(12.0) and ang == pytest.approx(15.0) and s == 1.0
 
 
 def test_anchor_increases_fos_bishop_close_to_spencer():

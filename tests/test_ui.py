@@ -644,6 +644,48 @@ def test_bolt_pattern_dialog_and_engine(app, win, monkeypatch):
     assert len(win.doc.project.support_patterns) == 1
 
 
+def test_bored_pile_type_and_anchor_pattern_length(app, win, monkeypatch):
+    from slipsurface.loads import SupportType
+    from slipsurface.ui.dialogs import facing_pattern_annot as D
+    from slipsurface.ui.dialogs.loads_supports import SupportTypesDialog
+
+    d = SupportTypesDialog([SupportType("Fore", "bored_pile", pile_shear=500)], win)
+    assert d.kind.currentData() == "bored_pile"
+    assert not d.w["pile_shear"].isHidden()
+    assert not d.w["spacing"].isHidden()
+    assert d.w["tensile"].isHidden()
+
+    def fake_exec(self):
+        self.spacing.setValue(3.0)
+        self.offset.setValue(0.0)
+        self.length.setValue(14.0)
+        self.angle.setValue(90.0)
+        return 1
+
+    monkeypatch.setattr(D.PatternDialog, "exec", fake_exec)
+    win.load_project(acads_1a_project())
+    win.doc.edit(
+        "pile",
+        lambda p: p.support_types.append(
+            SupportType("Fore", "bored_pile", spacing=2.5, pile_shear=500, length=14.0)
+        ),
+    )
+    win.support_combo.setCurrentText("Fore")
+    assert win.bolt_angle.value() == pytest.approx(90.0)
+    assert win.bolt_length.value() == pytest.approx(14.0)
+    c = win.canvas
+    c.set_tool(win._pattern_tool())
+    c.command("20,0")
+    c.command("40,10")
+    pt = win.doc.project.support_patterns[0]
+    assert pt["type"] == "Fore"
+    assert pt["length"] == 14.0 and pt["angle"] == 90.0 and pt["spacing"] == 3.0
+    bolts = win.doc.project.pattern_bolts(pt, win.doc.geometry)
+    a, b = np.array(bolts[0][0]), np.array(bolts[0][1])
+    assert a[0] == pytest.approx(b[0])
+    assert np.hypot(*(b - a)) == pytest.approx(14.0)
+
+
 def test_facing_types_dialog_and_assign_face(app, win):
     from slipsurface.ui.dialogs.facing_pattern_annot import FacingTypesDialog
     from slipsurface.loads import FacingType

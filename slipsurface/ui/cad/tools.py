@@ -321,7 +321,7 @@ class DrawTool(Tool):
         "support": "Support",
         "crack": "Tension crack",
         "facing": "Facing",
-        "pattern": "Bolt pattern",
+        "pattern": "Anchor pattern",
         "annot_text": "Text",
         "annot_line": "Line",
         "annot_arrow": "Arrow",
@@ -352,8 +352,8 @@ class DrawTool(Tool):
         ),
         "facing": "Facing: click the start and end points of the facing on the slope face.",
         "pattern": (
-            "Bolt pattern: click the start and end points of the pattern on the slope "
-            "face; spacing and angle are asked next."
+            "Anchor pattern: click the start and end points of the pattern on the slope "
+            "face; spacing, inclination and length are asked next."
         ),
         "annot_text": "Text: click the position of the text.",
         "annot_line": "Line: click two points.",
@@ -796,9 +796,8 @@ class SliceQueryTool(Tool):
 
 # ================================================================ bolts
 class BoltTool(Tool):
-    """Click on the slope face: a bolt / anchor is added with its head there,
-    inclined `angle` degrees below horizontal into the slope (length from the
-    support type)."""
+    """Click on the slope face: an anchor or pile is added with its head there,
+    inclined `angle` degrees below horizontal into the slope (90° = vertical)."""
 
     name = "bolt"
     uses_snap = True
@@ -808,8 +807,8 @@ class BoltTool(Tool):
         self.angle_getter, self.length_getter = angle_getter, length_getter
         self.preview = None
         self.hint = (
-            "Single bolt/anchor: click the head position on the slope face "
-            "(inclination and length from the toolbar). Esc = finish."
+            "Single anchor/pile: click the head position on the slope face "
+            "(inclination and length from the toolbar; 90° = vertical). Esc = finish."
         )
 
     def _bolt(self, x):

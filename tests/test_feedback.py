@@ -142,6 +142,8 @@ def test_new_models_run_through_the_search():
 def test_micro_pile_and_geosynthetic_capacity():
     pile = SupportType("P", "micro_pile", pile_shear=150)
     assert support_capacity(pile, 3, 3) == (150, "pile shear strength")
+    bored = SupportType("B", "bored_pile", pile_shear=800)
+    assert support_capacity(bored, 4, 12) == (800, "pile shear strength")
     geo = SupportType("G", "geosynthetic", tensile=80, coverage=50)
     T, gov = support_capacity(geo, 2, 2, po_in=30.0, po_out=60.0)
     assert (T, gov) == (30.0, "pullout (inside)")
@@ -159,6 +161,7 @@ def test_micro_pile_and_geosynthetic_capacity():
     [
         ("micro_pile", dict(pile_shear=150, orientation="perpendicular", application="passive")),
         ("micro_pile", dict(pile_shear=150, orientation="tangent", application="passive")),
+        ("bored_pile", dict(pile_shear=400, orientation="tangent", application="passive")),
         ("geosynthetic", dict(tensile=60, anchorage="none", interface_friction=30)),
     ],
 )
@@ -178,7 +181,7 @@ def test_new_supports_raise_the_factor_of_safety(kind, extra):
     p.support_types = [SupportType("S", kind, spacing=1.0, **extra)]
     p.supports = (
         [{"a": [30, 5], "b": [30, -4], "type": "S"}]
-        if kind == "micro_pile"
+        if kind in ("micro_pile", "bored_pile")
         else [{"a": [25.0, 2.5], "b": [45.0, 2.5], "type": "S"}]
     )
     res, s = analyze(

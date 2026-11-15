@@ -21,7 +21,7 @@ LABELS = {
     "load": "Load",
     "support": "Support",
     "crack": "Tension crack",
-    "pattern": "Bolt pattern",
+    "pattern": "Anchor pattern",
     "facing": "Facing",
     "annot": "Note",
 }

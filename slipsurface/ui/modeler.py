@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 
 from slipsurface import __version__
 from slipsurface.lem import method_name
-from slipsurface.loads import FacingType, SupportType, pattern_positions
+from slipsurface.loads import FacingType, PILE_KINDS, SupportType, pattern_positions
 from slipsurface.project import DEFAULT_DISPLAY, EXAMPLES, Project, empty_project
 from slipsurface.ui.cad import CadArea
 from slipsurface.ui.cad import tools as T
@@ -281,23 +281,24 @@ class ModelerWindow(QMainWindow):
             "Define Support Properties…", self.define_supports, "support_props"
         )
         self.t_bolt = tool(
-            "Single Bolt/Anchor",
+            "Single Anchor / Pile",
             "bolt",
             self._bolt_tool,
             None,
             (
-                "Click on the slope face: a bolt/anchor of the selected support type is "
-                "added with the toolbar inclination (default 15°)"
+                "Click on the slope face: an anchor or pile of the selected support type "
+                "is added with the toolbar inclination and length (15° for anchors, 90° "
+                "vertical for piles)"
             ),
         )
         self.t_pattern = tool(
-            "Bolt Pattern",
+            "Anchor Pattern",
             "bolt_pattern",
             self._pattern_tool,
             None,
             (
-                "Click the start and end points on the slope face; choose the spacing and "
-                "the bolts are placed automatically (group)"
+                "Click the start and end points on the slope face; enter spacing, "
+                "inclination and length, and the supports are placed automatically (group)"
             ),
         )
         self.a_define_facing = A(
@@ -560,11 +561,13 @@ class ModelerWindow(QMainWindow):
         sup.addSeparator()
         sup.addWidget(QLabel(" Inclination: "))
         self.bolt_angle = QDoubleSpinBox()
-        self.bolt_angle.setRange(-89, 89)
+        self.bolt_angle.setRange(-90, 90)
         self.bolt_angle.setDecimals(1)
         self.bolt_angle.setValue(15.0)
         self.bolt_angle.setSuffix(" °")
-        self.bolt_angle.setToolTip("Inclination below horizontal (into the slope)")
+        self.bolt_angle.setToolTip(
+            "Inclination below horizontal into the slope (15° typical for anchors, 90° vertical)"
+        )
         sup.addWidget(self.bolt_angle)
         sup.addWidget(QLabel(" Length: "))
         self.bolt_length = QDoubleSpinBox()
@@ -723,8 +726,13 @@ class ModelerWindow(QMainWindow):
 
     def _support_type_changed(self, name: str) -> None:
         st = self.doc.project.support_type(name)
-        if st is not None:
-            self.bolt_length.setValue(st.length)
+        if st is None:
+            return
+        self.bolt_length.setValue(st.length)
+        if st.kind in PILE_KINDS:
+            self.bolt_angle.setValue(90.0)
+        elif abs(self.bolt_angle.value() - 90.0) < 1e-9:
+            self.bolt_angle.setValue(15.0)
 
     def _assign_material_changed(self, name: str) -> None:
         self.canvas.assign_material = name or None
@@ -779,8 +787,9 @@ class ModelerWindow(QMainWindow):
             if self.canvas.request_edit("Add bolt/anchor", lambda p: p.supports.append(sp)):
                 self.status.showMessage(
                     (
-                        f"{name} added: head ({pts[0][0]:.2f}, {pts[0][1]:.2f}), inclination "
-                        f"{self.bolt_angle.value():g}°, length {self.bolt_length.value():g} m. "
+                        f"{name} added: head ({pts[0][0]:.2f}, {pts[0][1]:.2f}), "
+                        f"inclination {self.bolt_angle.value():g}°, "
+                        f"length {self.bolt_length.value():g} m. "
                         "Click to continue, Esc = finish."
                     ),
                     8000,
@@ -882,10 +891,16 @@ class ModelerWindow(QMainWindow):
         if dlg.exec():
             dlg.apply_to(pt, gy)
             if self.canvas.request_edit(
-                "Add bolt pattern", lambda p: p.support_patterns.append(pt)
+                "Add anchor pattern", lambda p: p.support_patterns.append(pt)
             ):
                 n = self._pattern_count_fn()(pt["p1"][0], pt["p2"][0], pt["spacing"], pt["offset"])
-                self.status.showMessage(f"Bolt pattern added: {n} × {pt['type']}.", 8000)
+                self.status.showMessage(
+                    (
+                        f"Anchor pattern added: {n} × {pt['type']}, "
+                        f"L = {pt['length']:g} m, {pt['angle']:g}°."
+                    ),
+                    8000,
+                )
 
     def _add_facing(self, x1: float, x2: float) -> bool:
         gy = self._ground()
@@ -1031,7 +1046,7 @@ class ModelerWindow(QMainWindow):
             if dlg.exec():
                 dlg.apply_to(pt, self._ground())
                 self.doc.edit(
-                    "Edit bolt pattern", lambda p: p.support_patterns.__setitem__(key[1], pt)
+                    "Edit anchor pattern", lambda p: p.support_patterns.__setitem__(key[1], pt)
                 )
             return
         if key[0] == "facing":
@@ -1392,10 +1407,12 @@ class ModelerWindow(QMainWindow):
                 "@L<angle), Enter finish, C close,\nBackspace undo last point, Esc "
                 "cancel\nSelect: drag a vertex, double-click = coordinate table, Delete = "
                 "delete, right-click = menu\nCtrl+Z / Ctrl+Y undo / redo\nLoads and "
-                "supports: double-click = properties, drag = move, Delete = delete\nSingle "
-                "bolt: enter inclination/length in the Support step and click the slope "
-                "face\nNotes (text/shapes): drag = move, double-click = properties, Delete "
-                "= delete"
+                "supports: double-click = properties, drag = move, Delete = delete\n"
+                "Single anchor/pile: enter inclination and length in the Support step "
+                "and click the slope face (90° = vertical pile)\n"
+                "Anchor pattern: click start and end on the face, then enter spacing, "
+                "inclination and length\nNotes (text/shapes): drag = move, double-click "
+                "= properties, Delete = delete"
             ),
         )
 

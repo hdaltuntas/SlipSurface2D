@@ -231,6 +231,22 @@ def test_load_and_support_dialogs_keep_untouched_values_exact(app):
     assert out["p1"][0] == 2.00049 and out["spacing"] == 1.2345
 
 
+def test_support_edit_dialog_length_and_inclination_set_the_end(app):
+    from slipsurface.ui.dialogs.loads_supports import SupportEditDialog
+
+    sp = {"a": [10.0, 8.0], "b": [20.0, 8.0], "type": "A"}
+    dlg = SupportEditDialog(sp, ["A"])
+    assert dlg.length.value() == pytest.approx(10.0)
+    assert dlg.angle.value() == pytest.approx(0.0)
+    dlg.length.setValue(16.0)
+    dlg.angle.setValue(90.0)
+    out = dict(sp)
+    dlg.apply_to(out)
+    assert out["a"] == [10.0, 8.0]
+    assert out["b"][0] == pytest.approx(10.0)
+    assert out["b"][1] == pytest.approx(-8.0)
+
+
 def test_surface_options_keep_the_given_circle_exact(app):
     p = acads_1a_project()
     p.surfaces.surface_type = "user"

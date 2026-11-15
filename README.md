@@ -66,8 +66,8 @@ suite on Python 3.12, the quick suite on 3.10 and on Windows).
 - **Groundwater** by water table (with per-material Hu) or Ru coefficient, ponded water,
   **pseudo-static seismic** loading and **tension cracks** with crack water.
 - **Supports** — end-anchored anchors, grouted tiebacks, soil nails, geotextiles,
-  geosynthetics and micro-piles, single or as automatically placed **bolt patterns**;
-  **shotcrete + wire-mesh facing**.
+  geosynthetics, micro-piles and bored piles, single or as automatically placed
+  **anchor / pile patterns**; **shotcrete + wire-mesh facing**.
 - **CAD-style drawing** with rulers, adaptive grid, SNAP / GRID / ORTHO / OSNAP, typed
   coordinates (`x,y`, `@dx,dy`, `@length<angle`) and unlimited undo/redo.
 - **Results**: slip-centre FS contour map with a banded legend, critical surface, lowest
@@ -360,6 +360,7 @@ All loads are included as forces and moments in every method.
 | Geotextile | min(tensile strength, pullout × min(L_in, L_out)) |
 | Geosynthetic | min(C · tensile, P_in, P_out), P = 2 · C · ∫(adhesion + σv tan δ) ds, σv = γ · depth; anchorage none / slope face / embedded end / both ends |
 | Micro-pile | pile shear strength |
+| Bored pile | pile shear strength |
 
 L_in and L_out are the support lengths inside and outside the sliding mass, C the strip
 coverage. Each support type has:
@@ -367,11 +368,12 @@ coverage. Each support type has:
 - **Application:** *active* (the force reduces the driving force) or *passive* (the force is
   mobilised like shear strength, T/F).
 - **Direction:** parallel to the support, tangent to the slip surface, or perpendicular to
-  the support (micro-piles).
+  the support (piles).
 
-**Single bolts** are placed by clicking on the slope face with a given inclination (default
-15° below horizontal) and length. **Bolt patterns** fill a stretch of the slope face with
-equally spaced bolts and are edited as one object; each bolt acts as a separate support.
+**Single anchors / piles** are placed by clicking on the slope face with a given inclination
+(default 15° below horizontal for anchors, 90° vertical for piles) and length.
+**Anchor / pile patterns** fill a stretch of the slope face with equally spaced supports of
+the entered length and are edited as one object; each support acts separately.
 
 **Shotcrete + wire-mesh facing:** thickness, unit weight, shear strength τ, mesh (Q106 …
 Q589 or a custom As) and fy. Its weight γ·t is applied as a surface load; where the slip
@@ -580,8 +582,8 @@ The test suite checks the engine against reference solutions, among them:
   capacity formulas; mirror symmetry; an independent Bishop reference; the infinite slope
   limit; weight = area × γ.
 - Tangent consistency of every non-linear strength model, the Barton-Bandis and CNI
-  formulas, SHANSEP with the effective vertical stress, and the effect of micro-piles and
-  geosynthetics on the FS.
+  formulas, SHANSEP with the effective vertical stress, and the effect of micro-piles,
+  bored piles and geosynthetics on the FS.
 
 ---
 
