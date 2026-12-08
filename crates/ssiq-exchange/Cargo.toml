@@ -1,0 +1,39 @@
+[package]
+name = "ssiq-exchange"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "2D DXF import/export, embedded Rhai scripting engine, and Ed25519 signed delta patch verification"
+
+[dependencies]
+base64.workspace = true
+dxf.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+percent-encoding.workspace = true
+regex-lite.workspace = true
+rhai.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+ssiq-core.workspace = true
+ssiq-geometry.workspace = true
+ssiq-lem.workspace = true
+ssiq-materials.workspace = true
+ssiq-optimizer.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+url.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+float-cmp.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

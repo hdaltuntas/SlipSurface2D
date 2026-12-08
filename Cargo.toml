@@ -1,0 +1,95 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ssiq-core",
+    "crates/ssiq-geometry",
+    "crates/ssiq-materials",
+    "crates/ssiq-lem",
+    "crates/ssiq-optimizer",
+    "crates/ssiq-exchange",
+    "crates/ssiq-report",
+    "crates/ssiq-ui",
+]
+default-members = ["crates/ssiq-ui"]
+
+[workspace.package]
+version = "2026.7.1"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+authors = ["Hasan Deniz Altuntaş"]
+repository = "https://github.com/hdaltuntas/SlipSurfaceIQ-LE"
+
+[workspace.dependencies]
+# Internal workspace crates
+ssiq-core = { path = "crates/ssiq-core" }
+ssiq-geometry = { path = "crates/ssiq-geometry" }
+ssiq-materials = { path = "crates/ssiq-materials" }
+ssiq-lem = { path = "crates/ssiq-lem" }
+ssiq-optimizer = { path = "crates/ssiq-optimizer" }
+ssiq-exchange = { path = "crates/ssiq-exchange" }
+ssiq-report = { path = "crates/ssiq-report" }
+
+# Core serialization, collections & error handling
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+indexmap = { version = "2.14", features = ["serde"] }
+thiserror = "2.0"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+tempfile = "3.27"
+walkdir = "2.5"
+semver = "1.0"
+regex-lite = "0.1"
+percent-encoding = "2.3"
+url = "2.5"
+log = "0.4"
+parking_lot = "0.12"
+itertools = "0.15"
+float-cmp = "0.9"
+
+# Computational geometry, spatial indexing, triangulation & contours (100% pure Rust)
+geo = "0.29"
+geo-types = "0.7"
+earcutr = "0.4"
+rstar = "0.12"
+contour = "0.13"
+nalgebra = "0.33"
+
+# Parallelism & deterministic RNG
+rayon = "1.10"
+rand = "0.8"
+rand_chacha = "0.3"
+rand_distr = "0.4"
+
+# DXF exchange, Rhai scripting, Ed25519 / SHA manifest verification & HTTP updater
+dxf = "0.6"
+rhai = { version = "1.21", features = ["sync", "serde"] }
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+sha2 = "0.10"
+sha1 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+ureq = { version = "2.12", default-features = false, features = ["native-tls", "json"] }
+zip = { version = "8.6", default-features = false, features = ["deflate"] }
+
+# Pure-Rust PDF reporting, TrueType font shaping/metrics & headless vector figure rendering
+printpdf = "0.13"
+lopdf = "0.47"
+pdf-writer = "0.12"
+ttf-parser = "0.25"
+owned_ttf_parser = "0.25"
+tiny-skia = "0.12"
+ab_glyph = "0.2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+
+# Desktop CAD GUI (eframe / egui) & CLI
+clap = { version = "4.6", features = ["derive"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wgpu", "wayland", "x11"] }
+egui = "0.38"
+egui_extras = { version = "0.38", features = ["image", "svg"] }
+egui_plot = "0.39"
+egui_kittest = "0.38"
+rfd = "0.18"
+arboard = "3.7"
+webbrowser = "1.2"
+directories = "6.0"

@@ -1,0 +1,19 @@
+[package]
+name = "ssiq-materials"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Geotechnical & rock-mechanics constitutive strength models for SlipSurfaceIQ-LE"
+
+[dependencies]
+indexmap.workspace = true
+serde.workspace = true
+ssiq-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+float-cmp.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

@@ -15,3 +15,7 @@ dist/
 .vs/
 .test-tmp*/
 /.ui-*.png
+
+# Rust / Cargo build artifacts
+/target
+

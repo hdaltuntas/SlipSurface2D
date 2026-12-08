@@ -1,0 +1,25 @@
+[package]
+name = "ssiq-lem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Vertical slicing, pore pressures, loads/supports/facings, and all 9 Limit Equilibrium solvers"
+
+[dependencies]
+chrono.workspace = true
+indexmap.workspace = true
+itertools.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+serde.workspace = true
+ssiq-core.workspace = true
+ssiq-geometry.workspace = true
+ssiq-materials.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+float-cmp.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

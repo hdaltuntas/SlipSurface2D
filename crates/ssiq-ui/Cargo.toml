@@ -1,0 +1,50 @@
+[package]
+name = "ssiq-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Native desktop 2D CAD Modeler and Interpret GUI for SlipSurfaceIQ-LE (eframe/egui)"
+default-run = "slipsurfaceiq-le"
+
+[lib]
+name = "ssiq_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "slipsurfaceiq-le"
+path = "src/main.rs"
+
+[dependencies]
+ab_glyph.workspace = true
+arboard.workspace = true
+chrono.workspace = true
+clap.workspace = true
+contour.workspace = true
+directories.workspace = true
+earcutr.workspace = true
+eframe.workspace = true
+egui.workspace = true
+egui_extras.workspace = true
+egui_plot.workspace = true
+image.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+rfd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ssiq-core.workspace = true
+ssiq-exchange.workspace = true
+ssiq-geometry.workspace = true
+ssiq-lem.workspace = true
+ssiq-materials.workspace = true
+ssiq-optimizer.workspace = true
+ssiq-report.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tiny-skia.workspace = true
+webbrowser.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
