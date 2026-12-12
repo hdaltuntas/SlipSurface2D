@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 /// Canonical GitHub repository (`slipsurface.updates.REPOSITORY`).
-pub const REPOSITORY: &str = "hdaltuntas/SlipSurfaceIQ-LE";
+pub const REPOSITORY: &str = "hdaltuntas/SlipSurface2D";
 
 /// Hex-encoded Ed25519 public keys trusted for release manifest verification (`slipsurface.patch.signing`).
 pub const TRUSTED_PUBLIC_KEYS: &[&str] = &[

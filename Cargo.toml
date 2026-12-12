@@ -17,7 +17,7 @@ version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 authors = ["Hasan Deniz Altuntaş"]
-repository = "https://github.com/hdaltuntas/SlipSurfaceIQ-LE"
+repository = "https://github.com/hdaltuntas/SlipSurface2D"
 
 [workspace.dependencies]
 # Internal workspace crates

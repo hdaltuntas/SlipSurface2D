@@ -32,10 +32,10 @@ pub const MAX_ARCHIVE_EXTRACTED_BYTES: u64 = 256 * 1024 * 1024;
 pub const DEFAULT_HTTP_TIMEOUT_SECS: u64 = 15;
 /// GitHub latest published release API endpoint.
 pub const LATEST_RELEASE_API_URL: &str =
-    "https://api.github.com/repos/hdaltuntas/SlipSurfaceIQ-LE/releases/latest";
+    "https://api.github.com/repos/hdaltuntas/SlipSurface2D/releases/latest";
 /// GitHub latest release web page fallback URL.
 pub const LATEST_RELEASE_PAGE_URL: &str =
-    "https://github.com/hdaltuntas/SlipSurfaceIQ-LE/releases/latest";
+    "https://github.com/hdaltuntas/SlipSurface2D/releases/latest";
 
 const HASH_CHUNK_SIZE: usize = 1 << 16;
 
