@@ -96,7 +96,7 @@ checks and tests the whole Cargo workspace on Ubuntu and Windows.
 ### Pre-built binaries
 
 Each tagged release on the
-[GitHub releases page](https://github.com/hdaltuntas/SlipSurfaceIQ-LE/releases) carries
+[GitHub releases page](https://github.com/hdaltuntas/SlipSurface2D/releases) carries
 self-contained executables for Windows and Linux:
 
 | File | Use |
@@ -298,7 +298,7 @@ table acts on it and the piezometric factor Hu).
 |---|---|---|
 | **Mohr-Coulomb** | τ = c′ + σ′n tan φ′ | |
 | **Undrained (Tresca)** | τ = su | total stress, pore pressure not used |
-| **SHANSEP** | τ = su = A + S · σ′v · OCR^m | A is additive; σ′v = max(W/b − u, 0) is the reference effective vertical overburden stress; total-stress analysis. OCR is constant or varies linearly with elevation between two levels. Under a quickly placed fill, a B-bar on this soil removes the fill weight from σ′v. [Details and limitations](docs/SHANSEP.md). |
+| **SHANSEP** | τ = su = A + S · σ′v · OCR^m | A is additive; σ′v = max(W/b − u, 0) is the reference effective vertical overburden stress; total-stress analysis. OCR is constant or varies linearly with elevation between two levels. Under a quickly placed fill, a B-bar on this soil removes the fill weight from σ′v. |
 | **Hardening Soil** | τ = c′ + σ′n tan φ′ | Mohr-Coulomb failure surface of the HS model; E50,ref, Eoed,ref, Eur,ref, m, pref, Rf and ψ are stored for reference — LEM uses only the failure envelope |
 | **SANISAND** | τ = σ′n tan φ(ψ), sin φ = 3Mb / (6 + Mb), Mb = M exp(−nb ψ) | state parameter ψ = e − ec, critical state line ec = ec0 − λc (p′/pat)^ξ (Dafalias & Manzari 2004); in LEM p′ ≈ σ′n |
 | **Power-law envelope** | τ = a · pa · (1 + σ′n/pa)^b | concave envelope for granular materials |
@@ -449,12 +449,8 @@ taken as metres with a warning); geometry outside z = 0 is rejected and skipped 
 listed. DXF carries geometry only — use `.slp.json` for materials, loads, supports and
 results.
 
-The [**DXF Import Guide**](docs/DXF_Import_Guide.pdf) (PDF; also under *Help*) explains the
-layers, supported entities and units, a CAD preparation checklist, what happens after an
-import, exporting and every import message with its fix. Start a
-drawing from [`docs/DXF_Layer_Template.dxf`](docs/DXF_Layer_Template.dxf), which has every
-layer. (The guide was written for the Python release; its
-layer rules and import messages still apply.)
+Start a drawing from [`docs/DXF_Layer_Template.dxf`](docs/DXF_Layer_Template.dxf), which
+has every layer.
 
 ### Rhai scripting
 
@@ -485,9 +481,8 @@ Scripts run in a sandbox: they cannot access files, the network or other program
 number of operations, call depth and data sizes are limited. Scripts never run when a project
 is opened.
 
-Python scripts written for releases up to 2026.7.1 do not run in the Rust version and must be
-rewritten in Rhai; the [Python Scripting Tutorial](docs/Python_Scripting_Tutorial.pdf)
-describes only the old Python interface.
+Python scripts written for SlipSurfaceIQ LE do not run in SlipSurface2D and must be
+rewritten in Rhai.
 
 ---
 
@@ -520,81 +515,15 @@ EX1(c), while `acads_1c_project` / `acads_1c.slp.json` contain published EX1(b).
 
 ## Verification
 
-The [2026 ACADS review](docs/ACADS_REVIEW_2026.md) records the corrected EX4
-geometry, published problem numbering, method-specific fixed-surface results,
-and the remaining limits of search and groundwater comparisons.
+Each crate has tests that check the engine against reference values
+(`crates/*/tests/`, run with `cargo test --workspace`): material envelopes, geometry and
+slicing, the limit equilibrium solvers, the critical surface search, DXF and scripting round
+trips and the PDF report. Every project file in `examples/` and `tests/data/` (ACADS,
+Arai & Tagyo, Borges & Cardoso, layered slopes, a version 1 file) is loaded, validated and
+saved again without loss.
 
-The [ACADS Janbu validation](docs/ACADS_JANBU_VALIDATION.md) separates
-Janbu Simplified from Janbu Corrected, lists method-matched Slide2 factors,
-and verifies published fixed surfaces. Deep-surface Janbu correction is
-bounded at its empirical peak; use Spencer/GLE to corroborate unusual
-non-circular mechanisms.
-
-
-A reproducible 29-slice **GeoStudio / Seequent hand-calculation reference**
-now checks the Ordinary and Simplified Bishop equilibrium equations and the
-existing LE solver independently. In 2026.1.4, Ordinary's pore-pressure
-projection for circular moment equilibrium was aligned with the published
-`u L cos² α` formulation (non-circular force equilibrium retains `u L`),
-and the Bishop pore-water normal-force decomposition was added as a checked
-solver relation. See
-[GeoStudio Hand Calculations Verification](docs/GEOSTUDIO_HANDCALCS_VERIFICATION.md).
-
-Additional official **SLOPE/W Tutorial** and **Limit Equilibrium Formulation**
-examples are now covered by exact published tutorial geometry/material/pore
-inputs and solver-level analytical/method tests. Vendor critical-search FS
-numbers are labelled **reference-only** until the original solved
-circle/search settings are available; no false cross-program equality is
-claimed. See
-[Additional GeoStudio Verification](docs/GEOSTUDIO_ADDITIONAL_VERIFICATION.md).
-
-**Reference discrepancies:** The [verification discrepancy audit](docs/VERIFICATION_DISCREPANCY_AUDIT.md)
-separates Talbingo 2(a) versus 2(b) and provides a read-only diagnostic
-for ACADS 3(a) and Borges–Cardoso Case 2. Do not accept very low optimized
-FoS without checking the actual surface and support mobilization.
-
-The [ACADS 2(b) Talbingo Dam verification](docs/ACADS_2B_VERIFICATION.md)
-adds an exact fixed-circle solver case, without an optimizer search, to check
-four methods on the same published surface. The circle is editable under
-Surface Options → User-defined → Fixed circle.
-
-The [Borges–Cardoso Case 2 geosynthetic benchmark](docs/BORGES_CARDOSO_CASE2_VERIFICATION.md)
-adds a 5-layer reinforced embankment model and a new elevation-dependent
-undrained total-stress material (UDG). Published FoS are verification
-references, not hardcoded results; global critical-circle matching remains
-pending independent analysis.
-
-The [Arai & Tagyo VP15 layered-slope verification note](docs/ARAI_TAGYO_LAYERED_VERIFICATION.md)
-provides the circular and non-circular models, material region checks, and
-published vendor FoS values. The benchmark global-search match remains
-unverified until separately calculated and reviewed.
-
-The [ACADS 3(a) verification note](docs/ACADS_3A_VERIFICATION.md) gives the
-exact groundwater/weak-seam geometry and published Spencer/GLE references.
-The regression tests check material regions, pore pressures, and a fixed
-non-circular diagnostic path; no match of optimized FS is claimed until a
-full critical search has been checked.
-
-
-The verification notes above were prepared with the Python release (2026.7.1). The Rust
-workspace has parity tests per crate (`crates/*/tests/*_parity.rs`, run with `cargo test`)
-that compare the ported engine with reference values; the Python test suite checked the
-engine against reference solutions, among them:
-
-- **ACADS EX1(a):** on the trial circle (20, 28, 28), Bishop 0.9855 ± 0.002. A
-  circular search gives Bishop 0.987 ± 0.01 (Slide2 search 0.987 / 0.986 / 0.986).
-  Janbu Corrected on the published VP1 circle is 0.990 ± 1%.
-- **Planar block:** every force-equilibrium method reproduces the closed-form rigid-block
-  solution to 10⁻⁶, with seismic loads, external loads and active and passive anchors
-  (a quadratic in F).
-- **Hoek & Bray planar sliding with a vertical tension crack** (dry, half full, full): seven
-  methods to 10⁻⁶.
-- Bishop–GLE moment consistency with loads, passive anchors and crack water; support
-  capacity formulas; mirror symmetry; an independent Bishop reference; the infinite slope
-  limit; weight = area × γ.
-- Tangent consistency of every non-linear strength model, the Barton-Bandis and CNI
-  formulas, SHANSEP with the effective vertical stress, and the effect of micro-piles,
-  bored piles and geosynthetics on the FS.
+Do not accept a very low optimised FS without checking the actual critical surface and the
+mobilised support forces.
 
 ---
 
@@ -650,7 +579,7 @@ crates/
   ssiq-ui/             desktop application (eframe / egui): Modeler, Interpret, CAD canvas, dialogs,
                        command line (binary `slipsurface2d`)
 examples/              ACADS example projects
-docs/                  verification notes, DXF guide and layer template
+docs/                  DXF layer template
 tests/data/            shared test data
 ```
 
@@ -661,8 +590,8 @@ tests/data/            shared test data
 SlipSurface2D remains an **independent application**, not a SlipSurfaceIQ
 Suite module. Its native CAD modeler, Interpret results, numerical engine,
 project files, licenses, source releases and version numbers stay under
-this repository. See the [standalone development plan](docs/STANDALONE_DEVELOPMENT_PLAN.md)
-for the staged reliability, CAD, solver-verification and release-quality work.
+this repository. Next steps are bringing the desktop GUI to the full feature set, more
+verification benchmarks and release quality.
 
 Longer-term research features:
 
