@@ -4,7 +4,7 @@ Source: **Seequent, GeoStudio Example – Verification – Hand Calculations**,
 13-page PDF supplied for independent software-verification work.
 
 This is a verification reference, **not** a copied GeoStudio example project
-or a claim that SlipSurfaceIQ LE was geometrically modeled in SLOPE/W. The
+or a claim that SlipSurface2D was geometrically modeled in SLOPE/W. The
 numeric data in `tests/data/geostudio_handcalcs_29_slices.json` were transcribed
 from its Table 1 (PDF page 4). No proprietary GeoStudio model files, logos or
 screenshots are redistributed.

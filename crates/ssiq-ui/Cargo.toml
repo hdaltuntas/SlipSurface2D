@@ -5,16 +5,20 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Native desktop 2D CAD Modeler and Interpret GUI for SlipSurfaceIQ-LE (eframe/egui)"
-default-run = "slipsurfaceiq-le"
+description = "Native desktop 2D CAD Modeler and Interpret GUI for SlipSurface2D (eframe/egui)"
+default-run = "slipsurface2d"
 
 [lib]
 name = "ssiq_ui"
 path = "src/lib.rs"
 
 [[bin]]
-name = "slipsurfaceiq-le"
+name = "slipsurface2d"
 path = "src/main.rs"
+
+[[bin]]
+name = "slipsurface2d-cli"
+path = "src/cli.rs"
 
 [dependencies]
 ab_glyph.workspace = true

@@ -24,7 +24,7 @@ impl EquilibriumKind {
     }
 }
 
-/// All 9 Limit Equilibrium Methods supported by SlipSurfaceIQ-LE (`slipsurface.lem.METHODS`).
+/// All 9 Limit Equilibrium Methods supported by SlipSurface2D (`slipsurface.lem.METHODS`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum LemMethod {
     /// Simplified Bishop (1955) — circular surfaces only.

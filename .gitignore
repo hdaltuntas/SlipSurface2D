@@ -1,13 +1,5 @@
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-pytest_full.log
-build/
-dist/
-*.egg-info/
+# Rust / Cargo build artifacts
+/target
 
 # IDE / editor settings (kept out of the repository)
 .idea/
@@ -15,7 +7,3 @@ dist/
 .vs/
 .test-tmp*/
 /.ui-*.png
-
-# Rust / Cargo build artifacts
-/target
-

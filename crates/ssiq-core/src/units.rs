@@ -1,4 +1,4 @@
-//! Engineering units and physical constants for SlipSurfaceIQ-LE.
+//! Engineering units and physical constants for SlipSurface2D.
 //!
 //! Conventions:
 //! - Lengths: metres (`m`), `x` positive right, `y` positive upward.

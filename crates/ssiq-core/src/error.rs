@@ -1,4 +1,4 @@
-//! Core error types for SlipSurfaceIQ-LE project loading, saving, and domain validation.
+//! Core error types for SlipSurface2D project loading, saving, and domain validation.
 
 use thiserror::Error;
 
@@ -14,7 +14,7 @@ pub enum CoreError {
     #[error("JSON parse error: {0}")]
     Json(#[from] serde_json::Error),
 
-    #[error("This file is not a SlipSurfaceIQ LE project.")]
+    #[error("This file is not a SlipSurface2D project.")]
     InvalidFormat,
 
     #[error("The project file version is missing or invalid.")]

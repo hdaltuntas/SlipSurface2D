@@ -9,6 +9,7 @@ description = "Vertical slicing, pore pressures, loads/supports/facings, and all
 
 [dependencies]
 chrono.workspace = true
+geo.workspace = true
 indexmap.workspace = true
 itertools.workspace = true
 nalgebra.workspace = true

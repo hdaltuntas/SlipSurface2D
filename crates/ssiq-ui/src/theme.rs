@@ -35,3 +35,12 @@ impl UiTheme {
         ctx.set_visuals(visuals);
     }
 }
+
+/// Normalize Unicode engineering symbols that are missing from egui's bundled
+/// `Ubuntu-Light` font so text renders cleanly without tofu or debug panics.
+pub fn ui_safe_text(s: &str) -> String {
+    s.replace('′', "'")
+        .replace('−', "-")
+        .replace('·', "*")
+        .replace('…', "...")
+}

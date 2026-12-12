@@ -1,11 +1,11 @@
-# SlipSurfaceIQ LE — Independent Development Plan
+# SlipSurface2D — Independent Development Plan
 
 Status: planned development work based on the `main` baseline at **2026.7.1**.
 This document does not itself change a solver, a project format, or a release.
 
 ## Product boundary
 
-**SlipSurfaceIQ LE is an independent native desktop product**, not a module of
+**SlipSurface2D is an independent native desktop product**, not a module of
 SlipSurfaceIQ Suite. The repositories remain separate:
 
 - LE repository: `hdaltuntas/SlipSurfaceIQ-LE`

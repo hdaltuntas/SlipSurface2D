@@ -1,12 +1,11 @@
-# SlipSurfaceIQ LE
+# SlipSurface2D
 
-**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 2026.7.1**
+**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 0.1.0**
 
-[2026.7.1 release notes](RELEASE_NOTES.md) — B-bar under a water table or Ru coefficient
-restores pre-fill σ′v at B-bar = 1; ACADS 3(a) and Borges Case 2 search regressions;
-CAD warning and note-edit fixes.
+[0.1.0 release notes](RELEASE_NOTES.md) — first release under the name SlipSurface2D
+(formerly SlipSurfaceIQ LE), rewritten in Rust.
 
-SlipSurfaceIQ LE is an open-source program for checking the stability of soil and rock
+SlipSurface2D is an open-source program for checking the stability of soil and rock
 slopes, cuts and embankments with the limit equilibrium method (LEM). You draw the slope
 cross-section, assign materials, add groundwater, loads and supports, and the program
 searches for the critical slip surface and its factor of safety (FS) with the classic
@@ -17,11 +16,20 @@ Slide2: a **Modeler** window for building the model and a separate **Interpret**
 the results, which shows a slip-centre FS contour map, the critical surface, slice data and
 a professional PDF report.
 
-The interface and reports are in English. The program starts with `python main.py` on
-Windows, Linux and macOS. GitHub Actions runs the test suite on Ubuntu (the full
-suite on Python 3.12, the quick suite on 3.10 and on Windows).
+The interface and reports are in English. The program is written entirely in **Rust**
+(native GUI with eframe / egui, no Python, Qt or other runtime required) and runs on
+Windows, Linux and macOS as a single executable, `slipsurface2d`. GitHub Actions
+checks and tests the whole Cargo workspace on Ubuntu and Windows.
 
-> **Engineering disclaimer.** SlipSurfaceIQ LE is provided without any warranty. Results
+> **Port status.** SlipSurface2D 0.1.0 is the Rust rewrite of the Python / PySide6
+> application SlipSurfaceIQ LE (last Python release: 2026.7.1). Project files (`.slp.json`)
+> of SlipSurfaceIQ LE open unchanged. The calculation engine, project files, DXF exchange,
+> scripting and PDF report have been ported; the desktop GUI is being brought up to the
+> feature level of the Python release. Some Modeler / Interpret features described below
+> (for example the update checker, the Document Viewer, notes and shapes, and some keyboard
+> shortcuts) may not be available in the Rust GUI yet.
+
+> **Engineering disclaimer.** SlipSurface2D is provided without any warranty. Results
 > depend entirely on the input geometry, strength parameters, groundwater and loads.
 > Always review and verify them with engineering judgement and, where it matters,
 > with independent calculations or software.
@@ -42,7 +50,7 @@ suite on Python 3.12, the quick suite on 3.10 and on Windows).
 - [Supports and facings](#supports-and-facings)
 - [Critical surface search](#critical-surface-search)
 - [PDF report](#pdf-report)
-- [Project files, DXF and Python scripting](#project-files-dxf-and-python-scripting)
+- [Project files, DXF and scripting](#project-files-dxf-and-scripting)
 - [Bundled examples](#bundled-examples)
 - [Verification](#verification)
 - [Keyboard and mouse reference](#keyboard-and-mouse-reference)
@@ -76,96 +84,84 @@ suite on Python 3.12, the quick suite on 3.10 and on Windows).
 - **Detailed computing dialog** showing method, search stage, generation, surfaces
   evaluated / valid / rejected, best FS, elapsed and remaining time and a log.
 - **Professional PDF report** with cover, contents, summary, tables, figures and appendices.
-- **DXF import/export** of the geometry and a built-in **Python scripting** console.
+- **DXF import/export** of the geometry and a built-in, sandboxed **Rhai scripting** console.
+- **Headless batch mode** — analyse a project and export the PDF report from the command
+  line without opening the GUI.
 - Light / dark theme, windows sized to the detected screen.
 
 ---
 
 ## Installation and start-up
 
-### Source-only execution
+### Pre-built binaries
 
-SlipSurfaceIQ LE is distributed as **Python source code**. There are
-**no MSI, DEB, RPM, Arch or PyInstaller application packages**, no installers,
-and no separate launcher scripts. The **only supported application entry point
-is `main.py`**. Python 3.10 or newer and the dependencies from
-`requirements.txt` are required.
+Each tagged release on the
+[GitHub releases page](https://github.com/hdaltuntas/SlipSurfaceIQ-LE/releases) carries
+self-contained executables for Windows and Linux:
 
-Get the repository using Git or download its source archive and extract it.
-Run these commands from the repository root:
+| File | Use |
+|---|---|
+| `slipsurface2d-windows-x86_64.exe`, `slipsurface2d-linux-x86_64` | desktop application |
+| `slipsurface2d-cli-windows-x86_64.exe`, `slipsurface2d-cli-linux-x86_64` | console batch analysis for terminals and scripts (optional) |
+
+Download and run them; there is no installer and nothing else to install. On Linux, mark the
+files executable first (`chmod +x slipsurface2d-linux-x86_64`).
+
+### Building from source
+
+Install a current stable Rust toolchain with [rustup](https://rustup.rs), get the repository
+with Git (or download and extract its source archive) and run from the repository root:
 
 ```bash
-python -m pip install -r requirements.txt
-python main.py
+cargo run --release                 # build and start the desktop application
+cargo build --release               # build only: target/release/slipsurface2d(.exe) and -cli(.exe)
 ```
 
-`requirements.txt` gives the minimum versions. To install exactly the tested versions
-and have pip refuse any package whose content differs from the published one, use the
-hash-checked lock file instead:
+The default workspace member is the GUI crate `ssiq-ui`, so `cargo run` starts the
+application. All dependencies are pure Rust crates fetched by Cargo; the PDF fonts are
+compiled into the executable.
+
+On Linux the GUI needs the usual X11 / Wayland development libraries to build:
 
 ```bash
-python -m pip install --require-hashes -r requirements.lock
-```
-
-For an isolated environment (recommended):
-
-```bash
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\python.exe -m pip install -r requirements.txt
-# Windows PowerShell: .venv\Scripts\python.exe main.py
-# Linux / macOS: .venv/bin/python -m pip install -r requirements.txt
-# Linux / macOS: .venv/bin/python main.py
-```
-
-You can also run `main.py` directly from VS Code, PyCharm, or another
-Python IDE, using an interpreter with the dependencies installed.
-Neither `pip install -e .` nor OS-level package installation is required.
-
-On minimal Linux desktops, install the Qt runtime shared libraries from your
-operating system's repository if PySide6 reports that they are missing:
-
-```bash
-sudo apt install libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3       # Debian / Ubuntu
-sudo dnf install libglvnd-egl libglvnd-opengl libxkbcommon fontconfig dbus-libs  # Fedora
-sudo pacman -S libglvnd libxkbcommon fontconfig dbus                            # Arch Linux
-sudo zypper install libglvnd libxkbcommon0 fontconfig libdbus-1-3              # openSUSE
+sudo apt install libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+  libxkbcommon-dev libssl-dev libgtk-3-dev pkg-config                      # Debian / Ubuntu
 ```
 
 ### Command line
 
 ```bash
-python main.py                                    # empty project, window sized to the screen
-python main.py examples/acads_1a.slp.json         # open a project file
-python main.py --example "ACADS EX1(a)"           # open a bundled example
-python main.py --list-examples                    # list the bundled examples
-python main.py --check                            # check Python and the required packages
+slipsurface2d                                          # empty project
+slipsurface2d examples/acads_1a.slp.json               # open a project file
+slipsurface2d --batch examples/acads_1a.slp.json       # analyse without the GUI, print the text report
+slipsurface2d --batch examples/acads_1a.slp.json --pdf report.pdf   # ... and export the PDF report
+slipsurface2d --help                                   # all options
+slipsurface2d --version
+
+slipsurface2d-cli examples/acads_1a.slp.json                  # console batch analysis
+slipsurface2d-cli examples/acads_1a.slp.json --pdf report.pdf # ... and export the PDF report
 ```
 
-### Update notifications
+When building from source, put the arguments after `--`, for example
+`cargo run --release -- --batch examples/acads_1a.slp.json`, or run the console binary with
+`cargo run --release --bin slipsurface2d-cli -- examples/acads_1a.slp.json`.
 
-The update checker (**Help → Check for Updates…**, or once a day at start-up)
-queries the latest published GitHub release. When a newer release is found, you
-can click **Update Changed Files** to download
-and replace only the modified source files in place (with automatic backups in
-`.update-backup`), or open the release page on GitHub. Every file is downloaded
-and hash-checked before anything is replaced, so a failed or cancelled update
-leaves the installation unchanged; the test suite (`tests/`) is not part of
-updates, and files you keep in `examples/` or `docs/` are never deleted (an unmodified copy
-of a file an earlier release shipped there, such as a retired example, is removed). When a
-release changes `requirements.txt`, the completion dialog offers **Install
-Requirements**, which runs `python -m pip install -r requirements.txt` with the
-same Python that runs the application. Always start the application with
-`python main.py`. Automatic checks can be disabled under
-**Help → Check for Updates at Start-up**.
+Batch analysis prints the text report to stdout and messages to stderr, and returns exit code
+0 on success, 1 if the project cannot be loaded or the analysis or the PDF export fails, and 2
+for invalid arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
+executable is a GUI program: `--batch` prints to the terminal it was started from, but the
+shell does not wait for a GUI program, so the prompt can come back before the report and the
+exit code is lost. `slipsurface2d-cli` is a console program, so shells wait for it and
+report its exit code. On Linux and macOS both work the same.
 
-**Signed manifests (maintainers).** Releases can sign `manifest.json` with an
-Ed25519 key (pure Python, no extra package). Run
-`python -m slipsurface.patch.signing genkey` once, store the private key only as
-the repository secret `MANIFEST_SIGNING_KEY`, and add the printed public key to
-`TRUSTED_PUBLIC_KEYS` in `slipsurface/patch/signing.py`. From then on the release
-workflow publishes `manifest.json.sig`, and the updater installs only from a
-manifest whose signature verifies. With no public key configured, updates rely on
-HTTPS and the per-file hashes.
+### Updates
+
+New versions are published as GitHub releases; download the new executable to update.
+The in-application update checker of the Python release (*Help → Check for Updates…*) is
+not yet available in the Rust GUI. The `ssiq-exchange` crate already contains the
+Ed25519-signed release manifest verification it will use: the trusted public keys are in
+`TRUSTED_PUBLIC_KEYS` (`crates/ssiq-core/src/patch.rs`) and the private signing key is kept
+only as the repository secret `MANIFEST_SIGNING_KEY`.
 
 ---
 
@@ -422,7 +418,7 @@ The sections can be switched on or off; author, checker and company are remember
 
 ---
 
-## Project files, DXF and Python scripting
+## Project files, DXF and scripting
 
 ### Project files
 
@@ -455,39 +451,55 @@ results.
 
 The [**DXF Import Guide**](docs/DXF_Import_Guide.pdf) (PDF; also under *Help*) explains the
 layers, supported entities and units, a CAD preparation checklist, what happens after an
-import, exporting, using DXF from Python and every import message with its fix. Start a
+import, exporting and every import message with its fix. Start a
 drawing from [`docs/DXF_Layer_Template.dxf`](docs/DXF_Layer_Template.dxf), which has every
-layer. Maintainers rebuild both with `python scripts/build_dxf_guide.py`.
+layer. (The guide was written for the Python release; its
+layer rules and import messages still apply.)
 
-### Python scripting
+### Rhai scripting
 
-*Tools → Python scripting* opens an empty editor where a script can modify the `project` object
-(`external`, `material_boundaries`, `assignments`, `water_table`, `tension_crack`,
-`materials`, `support_types`, `supports`, `support_patterns`, `facing_types`, `facings`,
-`loads`, `seismic`, `methods`, `surfaces`, `annotations`, …). `MaterialSpec`,
-`SupportType`, `FacingType`, `Project` and `empty_project` are available. The script runs on
-a copy of the project; if validation succeeds, all changes become a single undoable step,
-otherwise the open project is left unchanged. Scripts run with your local Python
-permissions — run trusted code only. Scripts never run when a project is opened; a script
-opened from a `.py` file asks for confirmation before its first run.
+*Tools → Rhai Scripting Console* opens an editor for [Rhai](https://rhai.rs) scripts that
+build or change the model through the `project` object, for example:
 
-The [**Python Scripting Tutorial**](docs/Python_Scripting_Tutorial.pdf) (PDF; also under
-*Help* and the editor's *Tutorial (PDF)* button) explains every command: all project fields,
-every material model and its parameters, loads, supports, facings, settings, notes and
-display options, with tested examples and a complete model. Maintainers rebuild it with
-`python scripts/build_scripting_tutorial.py`; every example in it is run during the build.
+```rust
+project = empty_project();
+project.set_title("Scripted Layered Cut");
+project.set_external([[0, -8], [48, -8], [48, 12], [26, 12], [20, 0], [0, 0]]);
+project.clear_materials();
+project.add_material("Upper Soil", #{ model: "MC", gamma: 19.0, c: 8.0, phi: 30.0 });
+project.assign_material(24.0, 5.0, "Upper Soil");
+```
+
+Functions cover the geometry (external boundary, material boundaries, water table, tension
+crack, user surface, slope limits), all twelve material models, groundwater, seismic and
+methods settings, loads, supports, support patterns and facings, the bundled examples
+(`example_names()`) and the project summary. *Load Sample Script…* inserts complete,
+commented examples.
+
+- **Apply to Project** runs the script on a copy of the project; if the result validates, it
+  replaces the open project as one undoable step, otherwise the project is left unchanged.
+- **Inspect (Dry Run)** runs the script and shows its `print` output without changing the
+  project.
+
+Scripts run in a sandbox: they cannot access files, the network or other programs, and their
+number of operations, call depth and data sizes are limited. Scripts never run when a project
+is opened.
+
+Python scripts written for releases up to 2026.7.1 do not run in the Rust version and must be
+rewritten in Rhai; the [Python Scripting Tutorial](docs/Python_Scripting_Tutorial.pdf)
+describes only the old Python interface.
 
 ---
 
 ## Bundled examples
 
 The bundled examples are the ACADS verification problems. They are available under
-*File → Examples* and from the command line with `--example "<name>"`
-(`python main.py --list-examples` prints the names). The same models are in the
-[`examples`](examples) folder as project files. *File → New* starts an empty project
+*File → Benchmark Examples (ACADS)*. The same models are in the
+[`examples`](examples) folder as project files and can be opened from the command line,
+for example `slipsurface2d examples/acads_1a.slp.json`. *File → New* starts an empty project
 with one default material (Soil 1, Mohr-Coulomb).
 
-| Example (`--example`) | File | Shows |
+| Example | File | Shows |
 |---|---|---|
 | ACADS EX1(a) | `acads_1a.slp.json` | ACADS verification problem (homogeneous slope) |
 | ACADS EX1(b) — slope with tension crack | `acads_1c.slp.json` | homogeneous slope with a water-filled tension crack (Craig depth 3.814 m); Spencer ref 1.592 |
@@ -500,11 +512,9 @@ with one default material (Soil 1, Mohr-Coulomb).
 | ACADS EX4 — weak seam, water table, surcharge | `acads_4.slp.json` | inclined weak seam, piezometric surface and two surcharges; Spencer reference 0.760 (block search), 0.707 (optimized) |
 | ACADS EX5 — excavated slope with groundwater | `acads_5.slp.json` | excavated 1:2 slope; water-table approximation, not the published pore-pressure grid |
 
-EX1(b)/(c) display names now follow the published ACADS numbering. Their legacy
-Python factory names and filenames are retained to avoid changing existing scripts:
-`acads_1b_project` / `acads_1b.slp.json` contain published EX1(c), while
-`acads_1c_project` / `acads_1c.slp.json` contain published EX1(b). The old CLI names
-remain aliases, but the menu shows only the corrected names.
+EX1(b)/(c) display names follow the published ACADS numbering. Their legacy factory
+names and filenames are retained: `acads_1b_project` / `acads_1b.slp.json` contain published
+EX1(c), while `acads_1c_project` / `acads_1c.slp.json` contain published EX1(b).
 
 ---
 
@@ -538,8 +548,6 @@ circle/search settings are available; no false cross-program equality is
 claimed. See
 [Additional GeoStudio Verification](docs/GEOSTUDIO_ADDITIONAL_VERIFICATION.md).
 
-Run `python -m pytest tests/test_geostudio_handcalcs.py tests/test_geostudio_slope_examples.py -q`.
-
 **Reference discrepancies:** The [verification discrepancy audit](docs/VERIFICATION_DISCREPANCY_AUDIT.md)
 separates Talbingo 2(a) versus 2(b) and provides a read-only diagnostic
 for ACADS 3(a) and Borges–Cardoso Case 2. Do not accept very low optimized
@@ -568,7 +576,10 @@ non-circular diagnostic path; no match of optimized FS is claimed until a
 full critical search has been checked.
 
 
-The test suite checks the engine against reference solutions, among them:
+The verification notes above were prepared with the Python release (2026.7.1). The Rust
+workspace has parity tests per crate (`crates/*/tests/*_parity.rs`, run with `cargo test`)
+that compare the ported engine with reference values; the Python test suite checked the
+engine against reference solutions, among them:
 
 - **ACADS EX1(a):** on the trial circle (20, 28, 28), Bishop 0.9855 ± 0.002. A
   circular search gives Bishop 0.987 ± 0.01 (Slide2 search 0.987 / 0.986 / 0.986).
@@ -608,49 +619,46 @@ The test suite checks the engine against reference solutions, among them:
 ## Development
 
 ```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest -p no:cacheprovider --durations=15    # Qt tests run headless
-python -m pytest -p no:cacheprovider -m "not slow"     # quick run without long analyses
-python -m ruff check .
-python -m mypy                                         # computation core
+cargo check --workspace --all-targets
+cargo test --workspace                  # all crates, including the headless GUI tests
+cargo test -p ssiq-lem                  # a single crate
+cargo clippy --workspace --all-targets
+cargo fmt --all
 ```
 
-The full suite takes a few minutes because of the non-circular searches and the PDF and GUI
-tests (tests marked `slow` hold the long benchmark analyses). GitHub Actions runs the lint
-(including the 100-character line limit) and type checks, and the `python main.py` checks with
-the full suite on Python 3.12 (Ubuntu), the quick suite on Python 3.10 (Ubuntu), and the
-quick suite on Windows.
+The GUI tests (`crates/ssiq-ui/tests/ui_kittest.rs`) run headless with `egui_kittest`.
+The optimizer and PDF tests take the longest. GitHub Actions runs `cargo check` and
+`cargo test` for the whole workspace on Ubuntu and Windows; pushing a `v*.*.*` tag builds
+the release executables for Windows and Linux and attaches them to the GitHub release.
 
 ---
 
 ## Project layout
 
 ```
-main.py              start-up script (IDE / command line)
-pyproject.toml       lint, type-check and test configuration only
-requirements*.txt    runtime and development requirements
-slipsurface/
-  geometry/          slope geometry, slip surfaces (circle, polyline, B-spline), regions from boundaries
-  materials/         strength models and the model catalogue
-  lem/               slicing, Bishop / Fellenius, Spencer, GLE, Janbu, Corps, Lowe-Karafiath
-  optimizer/         critical surface search (differential evolution + Nelder-Mead)
-  loads.py           external loads, support forces, facings, bolt placement
-  project.py         project model and JSON file format
-  analysis.py        multi-method runner and text report
-  exchange.py        DXF import / export
-  scripting.py       Python scripting
-  patch/             delta self-updater and manifest signatures
-  report/            PDF report (ReportLab) and fonts (Source Sans 3, SIL OFL)
-  ui/                Modeler, Interpret, CAD canvas and tools, dialogs
-examples/            ACADS example projects
-tests/               test suite
+Cargo.toml             workspace manifest and shared dependency versions
+crates/
+  ssiq-core/           project model, .slp.json format and migrations, bundled examples, update manifest types
+  ssiq-materials/      strength models (Mohr-Coulomb, Hoek-Brown, SHANSEP, Barton-Bandis, CNI, …)
+  ssiq-geometry/       slope profile, regions from boundaries, slip surfaces (circle, polyline, B-spline)
+  ssiq-lem/            slicing, pore pressure, loads and supports, Bishop / Fellenius, Janbu, Corps,
+                       Lowe-Karafiath, Spencer, GLE; text report
+  ssiq-optimizer/      critical surface search (differential evolution + Nelder-Mead), FS contour grid,
+                       multi-method analysis runner
+  ssiq-exchange/       DXF import / export, Rhai scripting, signed update manifests
+  ssiq-report/         PDF report, figures and embedded fonts (Source Sans 3, SIL OFL)
+  ssiq-ui/             desktop application (eframe / egui): Modeler, Interpret, CAD canvas, dialogs,
+                       command line (binary `slipsurface2d`)
+examples/              ACADS example projects
+docs/                  verification notes, DXF guide and layer template
+tests/data/            shared test data
 ```
 
 ---
 
 ## Roadmap
 
-SlipSurfaceIQ LE remains an **independent application**, not a SlipSurfaceIQ
+SlipSurface2D remains an **independent application**, not a SlipSurfaceIQ
 Suite module. Its native CAD modeler, Interpret results, numerical engine,
 project files, licenses, source releases and version numbers stay under
 this repository. See the [standalone development plan](docs/STANDALONE_DEVELOPMENT_PLAN.md)
@@ -668,7 +676,7 @@ Longer-term research features:
 
 Copyright © 2026 Hasan Deniz Altuntaş.
 
-SlipSurfaceIQ LE is free software: you can redistribute it and/or modify it under the terms
+SlipSurface2D is free software: you can redistribute it and/or modify it under the terms
 of the [GNU Affero General Public License](LICENSE) as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later version. If you
 modify the program and make it available to users over a network (for example as a server
@@ -677,6 +685,7 @@ or web service), the AGPL requires you to offer them the corresponding source co
 The program is distributed in the hope that it will be useful, but **without any warranty**;
 without even the implied warranty of merchantability or fitness for a particular purpose.
 
-Third-party components and their licenses are listed under *Help → About*: Qt / PySide6
-(LGPL-3.0), NumPy, SciPy and Shapely (BSD), ReportLab (BSD), ezdxf and QtAwesome (MIT),
-Material Design Icons (Apache-2.0), Source Sans 3 (SIL Open Font License 1.1).
+The executable is built from third-party Rust crates (among them egui / eframe, geo, rhai,
+dxf, printpdf, tiny-skia and ed25519-dalek), mostly under the MIT and/or Apache-2.0 licenses;
+the complete list with versions is in `Cargo.lock`. The PDF report embeds the Source Sans 3
+font (SIL Open Font License 1.1).

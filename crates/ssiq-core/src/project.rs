@@ -34,7 +34,7 @@ pub const VERSION: u32 = 4;
 /// Default written schema version unless v4 features (staged B-bar loading or SHANSEP OCR profile) are used.
 pub const BASE_VERSION: u32 = 3;
 
-/// Complete SlipSurfaceIQ-LE project model (`slipsurface.project.Project`).
+/// Complete SlipSurface2D project model (`slipsurface.project.Project`).
 ///
 /// Direct field names mirror Python's `Project` dataclass 1-to-1 while JSON serialization/deserialization
 /// preserves the exact `.slp.json` nested `"geometry"` and `"settings"` wire schema (plus v1 migration).

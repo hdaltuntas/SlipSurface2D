@@ -42,7 +42,7 @@ surcharge, anchors or pseudo-static load. Both soil materials use
 Methods: Spencer (constant interslice) and GLE/Morgenstern–Price
 (half-sine); 60 slices, right-to-left failure. Automatic non-circular
 **polyline** search, 4 initially adjustable interior vertices, fine
-effort and deterministic seed 0. This is SlipSurfaceIQ-LE's search
+effort and deterministic seed 0. This is SlipSurface2D's search
 configuration; neither ACADS nor SVSLOPE reference is claimed to use
 identical search algorithms, admissibility checks or slice discretization.
 

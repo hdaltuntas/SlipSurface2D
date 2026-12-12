@@ -49,6 +49,24 @@ impl SolverOptions {
     }
 }
 
+/// Solve an already-discretized `SliceSet` with `method`.
+pub fn solve_slices(
+    slices: &SliceSet,
+    method: LemMethod,
+    solver_opts: &SolverOptions,
+) -> LemResult {
+    match method {
+        LemMethod::Ordinary => moment::ordinary(slices, solver_opts.tol, solver_opts.max_iter),
+        LemMethod::Bishop => moment::bishop_simplified(
+            slices,
+            solver_opts.tol,
+            solver_opts.max_iter,
+            solver_opts.m_alpha_min,
+        ),
+        other => gle::solve_method(other, slices, solver_opts),
+    }
+}
+
 /// Slice and solve a single trial slip surface with `method` (`slipsurface.lem.analyze`).
 pub fn analyze_surface(
     geom: &SlopeGeometry,
@@ -62,15 +80,32 @@ pub fn analyze_surface(
         Ok(s) => s,
         Err(err) => return (LemResult::failed(method, 0, err.to_string()), None),
     };
-    let res = match method {
-        LemMethod::Ordinary => moment::ordinary(&slices, solver_opts.tol, solver_opts.max_iter),
-        LemMethod::Bishop => moment::bishop_simplified(
-            &slices,
-            solver_opts.tol,
-            solver_opts.max_iter,
-            solver_opts.m_alpha_min,
-        ),
-        other => gle::solve_method(other, &slices, solver_opts),
-    };
+    let res = solve_slices(&slices, method, solver_opts);
     (res, Some(slices))
+}
+
+/// Slice `surf` once and evaluate all requested `methods`.
+pub fn analyze_surface_methods(
+    geom: &SlopeGeometry,
+    surf: &dyn SlipSurface,
+    materials: &IndexMap<String, EvaluatedMaterial>,
+    methods: &[LemMethod],
+    slice_opts: &SliceOptions,
+    solver_opts: &SolverOptions,
+) -> (IndexMap<LemMethod, LemResult>, Option<SliceSet>) {
+    let mut results = IndexMap::with_capacity(methods.len());
+    let slices = match make_slices(geom, surf, materials, slice_opts) {
+        Ok(s) => s,
+        Err(err) => {
+            let msg = err.to_string();
+            for &m in methods {
+                results.insert(m, LemResult::failed(m, 0, msg.clone()));
+            }
+            return (results, None);
+        }
+    };
+    for &m in methods {
+        results.insert(m, solve_slices(&slices, m, solver_opts));
+    }
+    (results, Some(slices))
 }

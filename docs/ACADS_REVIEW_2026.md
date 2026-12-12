@@ -49,7 +49,7 @@ EX2(b) and EX3(b), the problem itself prescribes the surface.
 | EX3(b) | GLE, half-sine | 1.262 | 1.260354 | −0.130% |
 | EX3(b) | Janbu Corrected | 1.294 | 1.294458 | +0.035% |
 
-The largest absolute relative difference in this table is 0.131%. These are
+The largest absolute relative difference in this table is 0.130%. These are
 actual calculations; reference FS values are not substituted into the solver.
 Janbu Simplified is tested separately from the empirical correction and is
 never compared directly with published Janbu Corrected factors.

@@ -76,7 +76,7 @@ for example, non-circular Spencer 0.407 and Janbu Simplified 0.387.
 Do not combine minima from different searches as if they use
 identical slip paths.
 
-**Important**: SlipSurfaceIQ-LE uses differential evolution and
+**Important**: SlipSurface2D uses differential evolution and
 Nelder–Mead rather than Bentley's Greco random search, with its own
 kinematic/admissibility checks. It therefore cannot claim exactly
 matching optimization histories or critical surfaces without

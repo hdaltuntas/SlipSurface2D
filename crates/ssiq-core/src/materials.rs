@@ -484,6 +484,122 @@ impl MaterialSpec {
         self.model == MaterialModel::Shansep && self.ocr_y_top != self.ocr_y_bottom
     }
 
+    /// Look up a numeric strength parameter by its `ModelParamRow::attr` name.
+    pub fn param(&self, attr: &str) -> Option<f64> {
+        Some(match attr {
+            "c" => self.c,
+            "phi" => self.phi,
+            "sigma_ci" => self.sigma_ci,
+            "gsi" => self.gsi,
+            "mi" => self.mi,
+            "d" => self.d,
+            "su" => self.su,
+            "su_top" => self.su_top,
+            "su_bottom" => self.su_bottom,
+            "su_y_top" => self.su_y_top,
+            "su_y_bottom" => self.su_y_bottom,
+            "coefficient" => self.coefficient,
+            "exponent" => self.exponent,
+            "reference_pressure" => self.reference_pressure,
+            "shansep_s" => self.shansep_s,
+            "shansep_m" => self.shansep_m,
+            "ocr" => self.ocr,
+            "shansep_su_min" => self.shansep_su_min,
+            "ocr_bottom" => self.ocr_bottom,
+            "ocr_y_top" => self.ocr_y_top,
+            "ocr_y_bottom" => self.ocr_y_bottom,
+            "hs_psi" => self.hs_psi,
+            "hs_e50" => self.hs_e50,
+            "hs_eoed" => self.hs_eoed,
+            "hs_eur" => self.hs_eur,
+            "hs_m" => self.hs_m,
+            "hs_pref" => self.hs_pref,
+            "hs_rf" => self.hs_rf,
+            "ss_m" => self.ss_m,
+            "ss_e" => self.ss_e,
+            "ss_ec0" => self.ss_ec0,
+            "ss_lambda" => self.ss_lambda,
+            "ss_xi" => self.ss_xi,
+            "ss_nb" => self.ss_nb,
+            "ss_pat" => self.ss_pat,
+            "pc_a" => self.pc_a,
+            "pc_b" => self.pc_b,
+            "pc_c" => self.pc_c,
+            "pc_d" => self.pc_d,
+            "bb_phir" => self.bb_phir,
+            "bb_jrc" => self.bb_jrc,
+            "bb_jcs" => self.bb_jcs,
+            "bb_l0" => self.bb_l0,
+            "bb_ln" => self.bb_ln,
+            "cni_sigma_c" => self.cni_sigma_c,
+            "cni_a" => self.cni_a,
+            "cni_n" => self.cni_n,
+            "cni_t" => self.cni_t,
+            "hb_mb" => self.hb_mb,
+            "hb_s" => self.hb_s,
+            "hb_a" => self.hb_a,
+            _ => return None,
+        })
+    }
+
+    /// Mutable access to a numeric strength parameter by its `ModelParamRow::attr` name.
+    pub fn param_mut(&mut self, attr: &str) -> Option<&mut f64> {
+        Some(match attr {
+            "c" => &mut self.c,
+            "phi" => &mut self.phi,
+            "sigma_ci" => &mut self.sigma_ci,
+            "gsi" => &mut self.gsi,
+            "mi" => &mut self.mi,
+            "d" => &mut self.d,
+            "su" => &mut self.su,
+            "su_top" => &mut self.su_top,
+            "su_bottom" => &mut self.su_bottom,
+            "su_y_top" => &mut self.su_y_top,
+            "su_y_bottom" => &mut self.su_y_bottom,
+            "coefficient" => &mut self.coefficient,
+            "exponent" => &mut self.exponent,
+            "reference_pressure" => &mut self.reference_pressure,
+            "shansep_s" => &mut self.shansep_s,
+            "shansep_m" => &mut self.shansep_m,
+            "ocr" => &mut self.ocr,
+            "shansep_su_min" => &mut self.shansep_su_min,
+            "ocr_bottom" => &mut self.ocr_bottom,
+            "ocr_y_top" => &mut self.ocr_y_top,
+            "ocr_y_bottom" => &mut self.ocr_y_bottom,
+            "hs_psi" => &mut self.hs_psi,
+            "hs_e50" => &mut self.hs_e50,
+            "hs_eoed" => &mut self.hs_eoed,
+            "hs_eur" => &mut self.hs_eur,
+            "hs_m" => &mut self.hs_m,
+            "hs_pref" => &mut self.hs_pref,
+            "hs_rf" => &mut self.hs_rf,
+            "ss_m" => &mut self.ss_m,
+            "ss_e" => &mut self.ss_e,
+            "ss_ec0" => &mut self.ss_ec0,
+            "ss_lambda" => &mut self.ss_lambda,
+            "ss_xi" => &mut self.ss_xi,
+            "ss_nb" => &mut self.ss_nb,
+            "ss_pat" => &mut self.ss_pat,
+            "pc_a" => &mut self.pc_a,
+            "pc_b" => &mut self.pc_b,
+            "pc_c" => &mut self.pc_c,
+            "pc_d" => &mut self.pc_d,
+            "bb_phir" => &mut self.bb_phir,
+            "bb_jrc" => &mut self.bb_jrc,
+            "bb_jcs" => &mut self.bb_jcs,
+            "bb_l0" => &mut self.bb_l0,
+            "bb_ln" => &mut self.bb_ln,
+            "cni_sigma_c" => &mut self.cni_sigma_c,
+            "cni_a" => &mut self.cni_a,
+            "cni_n" => &mut self.cni_n,
+            "cni_t" => &mut self.cni_t,
+            "hb_mb" => &mut self.hb_mb,
+            "hb_s" => &mut self.hb_s,
+            "hb_a" => &mut self.hb_a,
+            _ => return None,
+        })
+    }
+
     /// One-line strength parameter summary matching `slipsurface.materials.catalog.parameter_text`.
     pub fn parameter_text(&self) -> String {
         match self.model {
@@ -961,5 +1077,28 @@ impl<'de> Deserialize<'de> for MaterialSpec {
         }
 
         deserializer.deserialize_map(MaterialSpecVisitor)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_model_parameter_rows_resolve_in_material_spec() {
+        let mut mat = MaterialSpec::default();
+        for model in MaterialModel::ALL {
+            let rows = model.parameter_rows();
+            assert!(!rows.is_empty(), "model {:?} has no parameter rows", model);
+            for row in rows {
+                let initial = mat
+                    .param(row.attr)
+                    .unwrap_or_else(|| panic!("missing param({}) for {:?}", row.attr, model));
+                let slot = mat
+                    .param_mut(row.attr)
+                    .unwrap_or_else(|| panic!("missing param_mut({}) for {:?}", row.attr, model));
+                assert_eq!(*slot, initial);
+            }
+        }
     }
 }
