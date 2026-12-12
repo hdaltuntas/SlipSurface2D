@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Core domain model, math primitives, validation, and lossless JSON project schema for SlipSurfaceIQ-LE"
+description = "Core domain model, math primitives, validation, and lossless JSON project schema for SlipSurface2D"
 
 [dependencies]
 chrono.workspace = true

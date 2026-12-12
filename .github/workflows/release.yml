@@ -2,41 +2,46 @@ name: Release
 
 on:
   push:
-    tags: ["v*.*.*", "20*.*.*"]
+    tags: ["v*.*.*"]
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  build-release:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: slipsurface2d-windows-x86_64.exe
+            bin: target/release/slipsurface2d.exe
+            cli_artifact: slipsurface2d-cli-windows-x86_64.exe
+            cli_bin: target/release/slipsurface2d-cli.exe
+          - os: ubuntu-latest
+            artifact: slipsurface2d-linux-x86_64
+            bin: target/release/slipsurface2d
+            cli_artifact: slipsurface2d-cli-linux-x86_64
+            cli_bin: target/release/slipsurface2d-cli
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Build delta-update manifest
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux GUI build dependencies
+        if: runner.os == 'Linux'
         run: |
-          python - <<'EOF'
-          from pathlib import Path
-          from slipsurface.patch import write_manifest
-          version = "${{ github.ref_name }}".lstrip("v")
-          manifest = write_manifest(Path("."), Path("manifest.json"), version)
-          print(f"manifest: {len(manifest['files'])} files for v{version}")
-          EOF
-      - name: Sign manifest (when the MANIFEST_SIGNING_KEY secret is set)
-        env:
-          MANIFEST_SIGNING_KEY: ${{ secrets.MANIFEST_SIGNING_KEY }}
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev pkg-config
+      - name: Build release binary
+        run: cargo build --release --bin slipsurface2d --bin slipsurface2d-cli
+      - name: Stage release artifact
+        shell: bash
         run: |
-          python -m slipsurface.patch.signing sign manifest.json
-          if [ -f manifest.json.sig ]; then
-            python -m slipsurface.patch.signing verify manifest.json manifest.json.sig
-          fi
-      - name: Create release with manifest
+          cp "${{ matrix.bin }}" "${{ matrix.artifact }}"
+          cp "${{ matrix.cli_bin }}" "${{ matrix.cli_artifact }}"
+      - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            manifest.json
-            manifest.json.sig
-          fail_on_unmatched_files: false
+            ${{ matrix.artifact }}
+            ${{ matrix.cli_artifact }}
           generate_release_notes: true

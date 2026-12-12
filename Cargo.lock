@@ -4814,7 +4814,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-core"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "float-cmp",
@@ -4827,7 +4827,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-exchange"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "dxf",
@@ -4858,7 +4858,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-geometry"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "earcutr",
  "float-cmp",
@@ -4874,10 +4874,11 @@ dependencies = [
 
 [[package]]
 name = "ssiq-lem"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "float-cmp",
+ "geo",
  "indexmap",
  "itertools 0.15.0",
  "nalgebra",
@@ -4893,7 +4894,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-materials"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "float-cmp",
  "indexmap",
@@ -4906,7 +4907,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-optimizer"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "chrono",
  "contour",
@@ -4928,7 +4929,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-report"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "chrono",
@@ -4956,7 +4957,7 @@ dependencies = [
 
 [[package]]
 name = "ssiq-ui"
-version = "2026.7.1"
+version = "0.1.0"
 dependencies = [
  "ab_glyph",
  "arboard",

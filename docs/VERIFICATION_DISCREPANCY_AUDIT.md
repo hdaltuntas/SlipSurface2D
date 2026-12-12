@@ -40,7 +40,7 @@ operating systems was not exercised in this review.
 ## Earlier discrepancy investigations
 
 This is a verification audit, NOT a claim that all calculated FoS values
-now match. Reported SlipSurfaceIQ-LE outputs (user's 2026-10-28 runs):
+now match. Reported SlipSurface2D outputs (user's 2026-10-28 runs):
 
 | Case | Reported FoS | Published reference | Interpretation |
 |---|---:|---:|---|
@@ -135,7 +135,7 @@ soft-clay layers and geosynthetic tensile strength 200 kN/m,
 
 The critical slip surface used by an independent reconstruction
 develops the full 200 kN/m in its reinforcement, resulting in an
-M–P factor near 1.15–1.17. Check whether SlipSurfaceIQ-LE's
+M–P factor near 1.15–1.17. Check whether SlipSurface2D's
 FoS=0.861 surface intersects the geosynthetic and develops
 `T = min(200, pullout_in, pullout_out)`. If it does *not*, the
 comparison involves a different mechanism or pullout treatment.
@@ -192,6 +192,8 @@ This permits an evidence-based separation between **solver error**,
 **surface search error**, **support capacity error** and **a reference
 from a different problem**.
 
-**Status:** model identification and read-only instrumentation are
-completed. ACADS 3(a) and Borges–Cardoso numerical agreement remain
-open pending the captured solver diagnostics and independent comparison.
+**Status:** model identification, read-only instrumentation, and the ACADS
+3(a) and Borges–Cardoso Bishop discrepancy fixes are complete (see the summary
+table above and [ACADS review](ACADS_REVIEW_2026.md)). Borges–Cardoso
+Janbu/GLE mechanism selection and ACADS EX5 flow-net pore-pressure grid
+support remain tracked open limitations.

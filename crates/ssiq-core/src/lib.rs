@@ -1,5 +1,5 @@
 //! `ssiq-core`: Shared domain model, math primitives, units, validation, and lossless `.slp.json`
-//! serialization for SlipSurfaceIQ-LE.
+//! serialization for SlipSurface2D.
 
 #[cfg(test)]
 use float_cmp as _;

@@ -75,7 +75,7 @@ reference 1.15 FoS as validated. There is no adhesive bonding.
 The existing support model is an approximate LEM representation, not
 a coupled tension–strain or construction-stage FEM formulation.
 
-## Published factors of safety (not computed by SlipSurfaceIQ-LE)
+## Published factors of safety (not computed by SlipSurface2D)
 
 | Source/method | Published FoS |
 | --- | ---: |
