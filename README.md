@@ -16,17 +16,14 @@ the results, which shows a slip-centre FS contour map, the critical surface, sli
 a professional PDF report.
 
 The interface and reports are in English. The program is written entirely in **Rust**
-(native GUI with eframe / egui, no Python, Qt or other runtime required) and runs on
+(native GUI with eframe / egui, no separate runtime required) and runs on
 Windows, Linux and macOS as a single executable, `slipsurface2d`. GitHub Actions
 checks and tests the whole Cargo workspace on Ubuntu and Windows.
 
-> **Port status.** SlipSurface2D 0.1.0 is the Rust rewrite of the Python / PySide6
-> application SlipSurfaceIQ LE (last Python release: 2026.7.1). Project files (`.slp.json`)
-> of SlipSurfaceIQ LE open unchanged. The calculation engine, project files, DXF exchange,
-> scripting and PDF report have been ported; the desktop GUI is being brought up to the
-> feature level of the Python release. Some Modeler / Interpret features described below
-> (for example the update checker, the Document Viewer, notes and shapes, and some keyboard
-> shortcuts) may not be available in the Rust GUI yet.
+> **Status.** SlipSurface2D 0.1.0 is the first release. The calculation engine, project
+> files, DXF exchange, scripting and PDF report are complete; the desktop GUI is still being
+> completed. Some Modeler / Interpret features described below (for example the Document
+> Viewer, notes and shapes, and some keyboard shortcuts) may not be available yet.
 
 > **Engineering disclaimer.** SlipSurface2D is provided without any warranty. Results
 > depend entirely on the input geometry, strength parameters, groundwater and loads.
@@ -116,7 +113,7 @@ cargo run --release                 # build and start the desktop application
 cargo build --release               # build only: target/release/slipsurface2d(.exe) and -cli(.exe)
 ```
 
-The default workspace member is the GUI crate `ssiq-ui`, so `cargo run` starts the
+The default workspace member is the GUI crate `ss2d-ui`, so `cargo run` starts the
 application. All dependencies are pure Rust crates fetched by Cargo; the PDF fonts are
 compiled into the executable.
 
@@ -156,11 +153,6 @@ report its exit code. On Linux and macOS both work the same.
 ### Updates
 
 New versions are published as GitHub releases; download the new executable to update.
-The in-application update checker of the Python release (*Help → Check for Updates…*) is
-not yet available in the Rust GUI. The `ssiq-exchange` crate already contains the
-Ed25519-signed release manifest verification it will use: the trusted public keys are in
-`TRUSTED_PUBLIC_KEYS` (`crates/ssiq-core/src/patch.rs`) and the private signing key is kept
-only as the repository secret `MANIFEST_SIGNING_KEY`.
 
 ---
 
@@ -421,10 +413,7 @@ The sections can be switched on or off; author, checker and company are remember
 
 ### Project files
 
-Projects are saved as `.slp.json` (format version 3; version 4 when the model uses B-bar
-or a SHANSEP OCR profile, so that older releases refuse it instead of ignoring them).
-Files from earlier versions (1 and 2)
-are converted automatically when opened. A project stores the geometry, materials,
+Projects are saved as `.slp.json`, a readable JSON format. A project stores the geometry, materials,
 groundwater, loads, supports, facings, search settings, display options and the notes of
 both windows.
 
@@ -479,10 +468,6 @@ commented examples.
 Scripts run in a sandbox: they cannot access files, the network or other programs, and their
 number of operations, call depth and data sizes are limited. Scripts never run when a project
 is opened.
-
-Python scripts written for SlipSurfaceIQ LE do not run in SlipSurface2D and must be
-rewritten in Rhai.
-
 ---
 
 ## Bundled examples
@@ -496,8 +481,8 @@ with one default material (Soil 1, Mohr-Coulomb).
 | Example | File | Shows |
 |---|---|---|
 | ACADS EX1(a) | `acads_1a.slp.json` | ACADS verification problem (homogeneous slope) |
-| ACADS EX1(b) — slope with tension crack | `acads_1c.slp.json` | homogeneous slope with a water-filled tension crack (Craig depth 3.814 m); Spencer ref 1.592 |
-| ACADS EX1(c) — non-homogeneous slope | `acads_1b.slp.json` | three layers, weak lens; layer starts at the toe |
+| ACADS EX1(b) — slope with tension crack | `acads_1b.slp.json` | homogeneous slope with a water-filled tension crack (Craig depth 3.814 m); Spencer ref 1.592 |
+| ACADS EX1(c) — non-homogeneous slope | `acads_1c.slp.json` | three layers, weak lens; layer starts at the toe |
 | ACADS EX1(d) — seismic kh = 0.15 | `acads_1d.slp.json` | the EX1(c) three-layer slope with kh = 0.15; Spencer ref 0.991 |
 | ACADS 2(a) — Talbingo critical upstream search | `acads_2a.slp.json` | upstream-face critical-circle search; infinite-slope reference FoS ~1.951 |
 | ACADS 2(b) — Talbingo fixed circle | `acads_2b.slp.json` | four-material dry embankment; exact circle (100.3, 291, 278.8); Bishop/Spencer/GLE/Janbu |
@@ -505,10 +490,6 @@ with one default material (Soil 1, Mohr-Coulomb).
 | ACADS 3(b) — weak seam specified path | `acads_3b.slp.json` | exact four-point noncircular path for a fixed-surface solver control; no critical search |
 | ACADS EX4 — weak seam, water table, surcharge | `acads_4.slp.json` | inclined weak seam, piezometric surface and two surcharges; Spencer reference 0.760 (block search), 0.707 (optimized) |
 | ACADS EX5 — excavated slope with groundwater | `acads_5.slp.json` | excavated 1:2 slope; water-table approximation, not the published pore-pressure grid |
-
-EX1(b)/(c) display names follow the published ACADS numbering. Their legacy factory
-names and filenames are retained: `acads_1b_project` / `acads_1b.slp.json` contain published
-EX1(c), while `acads_1c_project` / `acads_1c.slp.json` contain published EX1(b).
 
 ---
 
@@ -518,7 +499,7 @@ Each crate has tests that check the engine against reference values
 (`crates/*/tests/`, run with `cargo test --workspace`): material envelopes, geometry and
 slicing, the limit equilibrium solvers, the critical surface search, DXF and scripting round
 trips and the PDF report. Every project file in `examples/` and `tests/data/` (ACADS,
-Arai & Tagyo, Borges & Cardoso, layered slopes, a version 1 file) is loaded, validated and
+Arai & Tagyo, Borges & Cardoso, layered slopes) is loaded, validated and
 saved again without loss.
 
 Do not accept a very low optimised FS without checking the actual critical surface and the
@@ -549,12 +530,12 @@ mobilised support forces.
 ```bash
 cargo check --workspace --all-targets
 cargo test --workspace                  # all crates, including the headless GUI tests
-cargo test -p ssiq-lem                  # a single crate
+cargo test -p ss2d-lem                  # a single crate
 cargo clippy --workspace --all-targets
 cargo fmt --all
 ```
 
-The GUI tests (`crates/ssiq-ui/tests/ui_kittest.rs`) run headless with `egui_kittest`.
+The GUI tests (`crates/ss2d-ui/tests/ui_kittest.rs`) run headless with `egui_kittest`.
 The optimizer and PDF tests take the longest. GitHub Actions runs `cargo check` and
 `cargo test` for the whole workspace on Ubuntu and Windows; pushing a `v*.*.*` tag builds
 the release executables for Windows and Linux and attaches them to the GitHub release.
@@ -566,16 +547,16 @@ the release executables for Windows and Linux and attaches them to the GitHub re
 ```
 Cargo.toml             workspace manifest and shared dependency versions
 crates/
-  ssiq-core/           project model, .slp.json format and migrations, bundled examples, update manifest types
-  ssiq-materials/      strength models (Mohr-Coulomb, Hoek-Brown, SHANSEP, Barton-Bandis, CNI, …)
-  ssiq-geometry/       slope profile, regions from boundaries, slip surfaces (circle, polyline, B-spline)
-  ssiq-lem/            slicing, pore pressure, loads and supports, Bishop / Fellenius, Janbu, Corps,
+  ss2d-core/           project model, .slp.json format, bundled examples
+  ss2d-materials/      strength models (Mohr-Coulomb, Hoek-Brown, SHANSEP, Barton-Bandis, CNI, …)
+  ss2d-geometry/       slope profile, regions from boundaries, slip surfaces (circle, polyline, B-spline)
+  ss2d-lem/            slicing, pore pressure, loads and supports, Bishop / Fellenius, Janbu, Corps,
                        Lowe-Karafiath, Spencer, GLE; text report
-  ssiq-optimizer/      critical surface search (differential evolution + Nelder-Mead), FS contour grid,
+  ss2d-optimizer/      critical surface search (differential evolution + Nelder-Mead), FS contour grid,
                        multi-method analysis runner
-  ssiq-exchange/       DXF import / export, Rhai scripting, signed update manifests
-  ssiq-report/         PDF report, figures and embedded fonts (Source Sans 3, SIL OFL)
-  ssiq-ui/             desktop application (eframe / egui): Modeler, Interpret, CAD canvas, dialogs,
+  ss2d-exchange/       DXF import / export, Rhai scripting
+  ss2d-report/         PDF report, figures and embedded fonts (Source Sans 3, SIL OFL)
+  ss2d-ui/             desktop application (eframe / egui): Modeler, Interpret, CAD canvas, dialogs,
                        command line (binary `slipsurface2d`)
 examples/              ACADS example projects
 docs/                  DXF layer template
@@ -586,10 +567,7 @@ tests/data/            shared test data
 
 ## Roadmap
 
-SlipSurface2D remains an **independent application**, not a SlipSurfaceIQ
-Suite module. Its native CAD modeler, Interpret results, numerical engine,
-project files, licenses, source releases and version numbers stay under
-this repository. Next steps are bringing the desktop GUI to the full feature set, more
+Next steps are bringing the desktop GUI to the full feature set, more
 verification benchmarks and release quality.
 
 Longer-term research features:

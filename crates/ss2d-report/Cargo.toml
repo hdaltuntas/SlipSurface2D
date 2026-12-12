@@ -1,0 +1,34 @@
+[package]
+name = "ss2d-report"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Pure-Rust A4 engineering PDF report generator using bundled Source Sans 3 fonts"
+
+[dependencies]
+ab_glyph.workspace = true
+chrono.workspace = true
+contour.workspace = true
+earcutr.workspace = true
+flate2.workspace = true
+image.workspace = true
+lopdf.workspace = true
+owned_ttf_parser.workspace = true
+pdf-writer.workspace = true
+printpdf.workspace = true
+serde.workspace = true
+ss2d-core.workspace = true
+ss2d-geometry.workspace = true
+ss2d-lem.workspace = true
+ss2d-materials.workspace = true
+ss2d-optimizer.workspace = true
+thiserror.workspace = true
+tiny-skia.workspace = true
+ttf-parser.workspace = true
+
+[dev-dependencies]
+float-cmp.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

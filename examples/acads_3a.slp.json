@@ -1,5 +1,5 @@
 {
-  "format": "slipsurface-le",
+  "format": "slipsurface2d",
   "version": 3,
   "summary": {
     "title": "ACADS 3(a) — water table with weak seam",

@@ -1,12 +1,12 @@
 {
-  "format": "slipsurface-le",
+  "format": "slipsurface2d",
   "version": 3,
   "summary": {
-    "title": "ACADS EX1(c) — non-homogeneous slope",
+    "title": "ACADS EX1(b) — slope with tension crack",
     "analysis": "",
     "author": "",
     "company": "",
-    "date_created": "2026-10-27, 13:36:13",
+    "date_created": "2026-11-04, 22:02:29",
     "comments": [
       "",
       "",
@@ -19,32 +19,36 @@
     {
       "name": "Soil 1",
       "model": "MC",
-      "gamma": 19.5,
-      "gamma_sat": 19.5,
+      "gamma": 20,
+      "gamma_sat": 20,
       "use_sat": false,
-      "c": 0,
-      "phi": 38,
-      "sigma_ci": 25000,
-      "gsi": 50,
-      "mi": 10,
-      "d": 0,
+      "c": 32.0,
+      "phi": 10.0,
+      "sigma_ci": 25000.0,
+      "gsi": 50.0,
+      "mi": 10.0,
+      "d": 0.0,
       "use_water": true,
-      "hu": 1,
+      "hu": 1.0,
       "color": "#f0c800",
-      "su": 25,
+      "su": 25.0,
+      "su_top": 25.0,
+      "su_bottom": 25.0,
+      "su_y_top": 0.0,
+      "su_y_bottom": -1.0,
       "coefficient": 0.2,
       "exponent": 0.5,
-      "reference_pressure": 100,
+      "reference_pressure": 100.0,
       "shansep_s": 0.22,
       "shansep_m": 0.8,
-      "ocr": 1,
-      "shansep_su_min": 0,
-      "hs_psi": 0,
-      "hs_e50": 30000,
-      "hs_eoed": 30000,
-      "hs_eur": 90000,
+      "ocr": 1.0,
+      "shansep_su_min": 0.0,
+      "hs_psi": 0.0,
+      "hs_e50": 30000.0,
+      "hs_eoed": 30000.0,
+      "hs_eur": 90000.0,
       "hs_m": 0.5,
-      "hs_pref": 100,
+      "hs_pref": 100.0,
       "hs_rf": 0.9,
       "ss_m": 1.25,
       "ss_e": 0.75,
@@ -55,126 +59,18 @@
       "ss_pat": 101.3,
       "pc_a": 1.5,
       "pc_b": 0.8,
-      "pc_c": 0,
-      "pc_d": 0,
-      "bb_phir": 25,
-      "bb_jrc": 10,
-      "bb_jcs": 50000,
+      "pc_c": 0.0,
+      "pc_d": 0.0,
+      "bb_phir": 25.0,
+      "bb_jrc": 10.0,
+      "bb_jcs": 50000.0,
       "bb_l0": 0.1,
       "bb_ln": 0.1,
-      "cni_sigma_c": 10000,
+      "cni_sigma_c": 10000.0,
       "cni_a": 0.6,
       "cni_n": 0.75,
-      "cni_t": 100,
-      "hb_mb": 1,
-      "hb_s": 0.001,
-      "hb_a": 0.5
-    },
-    {
-      "name": "Soil 2",
-      "model": "MC",
-      "gamma": 19.5,
-      "gamma_sat": 19.5,
-      "use_sat": false,
-      "c": 5.3,
-      "phi": 23,
-      "sigma_ci": 25000,
-      "gsi": 50,
-      "mi": 10,
-      "d": 0,
-      "use_water": true,
-      "hu": 1,
-      "color": "#8080d0",
-      "su": 25,
-      "coefficient": 0.2,
-      "exponent": 0.5,
-      "reference_pressure": 100,
-      "shansep_s": 0.22,
-      "shansep_m": 0.8,
-      "ocr": 1,
-      "shansep_su_min": 0,
-      "hs_psi": 0,
-      "hs_e50": 30000,
-      "hs_eoed": 30000,
-      "hs_eur": 90000,
-      "hs_m": 0.5,
-      "hs_pref": 100,
-      "hs_rf": 0.9,
-      "ss_m": 1.25,
-      "ss_e": 0.75,
-      "ss_ec0": 0.934,
-      "ss_lambda": 0.019,
-      "ss_xi": 0.7,
-      "ss_nb": 1.1,
-      "ss_pat": 101.3,
-      "pc_a": 1.5,
-      "pc_b": 0.8,
-      "pc_c": 0,
-      "pc_d": 0,
-      "bb_phir": 25,
-      "bb_jrc": 10,
-      "bb_jcs": 50000,
-      "bb_l0": 0.1,
-      "bb_ln": 0.1,
-      "cni_sigma_c": 10000,
-      "cni_a": 0.6,
-      "cni_n": 0.75,
-      "cni_t": 100,
-      "hb_mb": 1,
-      "hb_s": 0.001,
-      "hb_a": 0.5
-    },
-    {
-      "name": "Soil 3",
-      "model": "MC",
-      "gamma": 19.5,
-      "gamma_sat": 19.5,
-      "use_sat": false,
-      "c": 7.2,
-      "phi": 20,
-      "sigma_ci": 25000,
-      "gsi": 50,
-      "mi": 10,
-      "d": 0,
-      "use_water": true,
-      "hu": 1,
-      "color": "#ff7f3f",
-      "su": 25,
-      "coefficient": 0.2,
-      "exponent": 0.5,
-      "reference_pressure": 100,
-      "shansep_s": 0.22,
-      "shansep_m": 0.8,
-      "ocr": 1,
-      "shansep_su_min": 0,
-      "hs_psi": 0,
-      "hs_e50": 30000,
-      "hs_eoed": 30000,
-      "hs_eur": 90000,
-      "hs_m": 0.5,
-      "hs_pref": 100,
-      "hs_rf": 0.9,
-      "ss_m": 1.25,
-      "ss_e": 0.75,
-      "ss_ec0": 0.934,
-      "ss_lambda": 0.019,
-      "ss_xi": 0.7,
-      "ss_nb": 1.1,
-      "ss_pat": 101.3,
-      "pc_a": 1.5,
-      "pc_b": 0.8,
-      "pc_c": 0,
-      "pc_d": 0,
-      "bb_phir": 25,
-      "bb_jrc": 10,
-      "bb_jcs": 50000,
-      "bb_l0": 0.1,
-      "bb_ln": 0.1,
-      "cni_sigma_c": 10000,
-      "cni_a": 0.6,
-      "cni_n": 0.75,
-      "cni_t": 100,
-      "hb_mb": 1,
+      "cni_t": 100.0,
+      "hb_mb": 1.0,
       "hb_s": 0.001,
       "hb_a": 0.5
     }
@@ -182,93 +78,43 @@
   "geometry": {
     "external": [
       [
-        20,
-        20
+        0.0,
+        -5.0
       ],
       [
-        70,
-        20
+        60.0,
+        -5.0
       ],
       [
-        70,
-        35
+        60.0,
+        10.0
       ],
       [
-        50,
-        35
+        40.0,
+        10.0
       ],
       [
-        30,
-        25
+        20.0,
+        0.0
       ],
       [
-        20,
-        25
+        0.0,
+        0.0
       ]
     ],
-    "material_boundaries": [
-      [
-        [
-          30,
-          25
-        ],
-        [
-          40,
-          27
-        ],
-        [
-          50,
-          29
-        ],
-        [
-          54,
-          31
-        ],
-        [
-          70,
-          31
-        ]
-      ],
-      [
-        [
-          40,
-          27
-        ],
-        [
-          52,
-          24
-        ],
-        [
-          70,
-          24
-        ]
-      ]
-    ],
+    "material_boundaries": [],
     "water_table": null,
-    "tension_crack": null,
-    "assignments": [
-      {
-        "point": [
-          60,
-          33
-        ],
-        "material": "Soil 1"
-      },
-      {
-        "point": [
-          60,
-          27
-        ],
-        "material": "Soil 2"
-      },
-      {
-        "point": [
-          40,
-          22
-        ],
-        "material": "Soil 3"
-      }
-    ]
+    "tension_crack": [
+      [
+        32.372777007397054,
+        6.186388503698527
+      ],
+      [
+        60.0,
+        6.186388503698527
+      ]
+    ],
+    "assignments": []
   },
   "settings": {
     "general": {
@@ -281,10 +127,9 @@
         "bishop",
         "spencer",
         "gle",
-        "janbu_simplified",
         "janbu_corrected"
       ],
-      "n_slices": 30,
+      "n_slices": 40,
       "tolerance": 0.005,
       "max_iter": 75,
       "interslice": "half-sine",
@@ -294,32 +139,33 @@
     "groundwater": {
       "method": "water_table",
       "gamma_w": 9.81,
-      "ru": 0,
-      "crack_water": 0
+      "ru": 0.0,
+      "crack_water": 1.0
     },
     "seismic": {
-      "kh": 0,
-      "kv": 0,
+      "kh": 0.0,
+      "kv": 0.0,
       "both_vertical": true
     },
     "advanced": {
       "check_admissibility": true,
-      "min_depth": 0,
+      "min_depth": 0.0,
       "m_alpha_min": 0.2,
-      "e_max_ratio": 50
+      "e_max_ratio": 50.0
     }
   },
   "surfaces": {
     "surface_type": "circular",
     "search": "auto_refine",
-    "effort": "normal",
+    "effort": "fine",
     "n_ctrl": 4,
     "noncircular_shape": "polyline",
     "convex_only": true,
     "seed": 0,
     "left_range": null,
     "right_range": null,
-    "user_surface": null
+    "user_surface": null,
+    "user_circle": null
   },
   "loads": [],
   "support_types": [],

@@ -1,0 +1,238 @@
+//! Modeler 2D CAD workspace layout:
+//! Left tool rail, right model inspector dock, bottom coordinate input bar, and central CAD canvas.
+
+use eframe::egui;
+use ss2d_core::MaterialAssignment;
+
+use crate::cad::{
+    parse_coord_input, parse_hex_color, show_cad_canvas, CadState, CadTool, CanvasAction,
+};
+use crate::document::Document;
+use crate::theme::ui_safe_text;
+
+pub fn show_modeler(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    cad: &mut CadState,
+    status_message: &mut String,
+) {
+    // Left CAD Tool Rail
+    egui::Panel::left("modeler_tool_rail")
+        .resizable(false)
+        .exact_size(148.0)
+        .show(ui, |ui| {
+            ui.add_space(4.0);
+            ui.strong("CAD Tools");
+            ui.separator();
+
+            let tools = [
+                CadTool::Select,
+                CadTool::Pan,
+                CadTool::DrawExternal,
+                CadTool::DrawMaterialBoundary,
+                CadTool::DrawWaterTable,
+                CadTool::DrawTensionCrack,
+                CadTool::DrawUserSurface,
+                CadTool::DrawSupport,
+                CadTool::AssignMaterial,
+                CadTool::Measure,
+            ];
+            for t in tools {
+                let selected = cad.tool == t;
+                if ui
+                    .add_sized([132.0, 24.0], egui::Button::selectable(selected, t.label()))
+                    .clicked()
+                {
+                    cad.tool = t;
+                    cad.draft_pts.clear();
+                    *status_message = format!("Active tool: {}", t.label());
+                }
+            }
+
+            ui.separator();
+            if ui
+                .add_sized([132.0, 24.0], egui::Button::new("Zoom Extents"))
+                .clicked()
+            {
+                cad.fit_requested = true;
+            }
+            if !cad.draft_pts.is_empty() {
+                ui.add_space(4.0);
+                ui.label(format!("Draft vertices: {}", cad.draft_pts.len()));
+                if ui
+                    .add_sized([132.0, 22.0], egui::Button::new("Cancel Draft"))
+                    .clicked()
+                {
+                    cad.draft_pts.clear();
+                }
+            }
+
+            ui.separator();
+            ui.strong("CAD Snaps");
+            ui.checkbox(&mut cad.grid_enabled, "Grid");
+            ui.checkbox(&mut cad.snap_enabled, "Grid Snap");
+            if cad.snap_enabled {
+                ui.horizontal(|ui| {
+                    ui.label("Step:");
+                    ui.add(
+                        egui::DragValue::new(&mut cad.snap_step)
+                            .speed(0.1)
+                            .range(0.05..=50.0),
+                    );
+                });
+            }
+            ui.checkbox(&mut cad.ortho_enabled, "Ortho");
+            ui.checkbox(&mut cad.osnap_enabled, "OSNAP");
+        });
+
+    // Right Model Inspector Dock
+    egui::Panel::right("modeler_inspector")
+        .resizable(true)
+        .default_size(230.0)
+        .show(ui, |ui| {
+            ui.add_space(4.0);
+            ui.strong("Model Inspector");
+            ui.separator();
+
+            ui.label(format!("External vertices: {}", doc.project.external.len()));
+            ui.label(format!(
+                "Material boundaries: {}",
+                doc.project.material_boundaries.len()
+            ));
+            ui.label(format!(
+                "Water table: {}",
+                if doc.project.water_table.is_some() {
+                    "Defined"
+                } else {
+                    "None"
+                }
+            ));
+            ui.label(format!("Loads: {}", doc.project.loads.len()));
+            ui.label(format!(
+                "Supports: {} (+{} patterns)",
+                doc.project.supports.len(),
+                doc.project.support_patterns.len()
+            ));
+
+            ui.separator();
+            ui.strong("Materials (click to assign)");
+            for (idx, m) in doc.project.materials.iter().enumerate() {
+                let col = parse_hex_color(&m.color, 255);
+                ui.horizontal(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                    ui.painter().rect_filled(rect, 2.0, col);
+                    let selected =
+                        cad.tool == CadTool::AssignMaterial && cad.active_material_idx == idx;
+                    if ui
+                        .selectable_label(
+                            selected,
+                            format!("{} ({})", m.name, ui_safe_text(&m.parameter_text())),
+                        )
+                        .clicked()
+                    {
+                        cad.active_material_idx = idx;
+                        cad.tool = CadTool::AssignMaterial;
+                        *status_message =
+                            format!("Click inside a soil region to assign '{}'", m.name);
+                    }
+                });
+            }
+
+            ui.separator();
+            ui.strong("Validation");
+            match doc.project.validate() {
+                Ok(()) => {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(0x15, 0x80, 0x3d),
+                        "OK: Model valid & ready to compute",
+                    );
+                }
+                Err(err) => {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(0xb9, 0x1c, 0x1c),
+                        format!("Warning: {err}"),
+                    );
+                }
+            }
+        });
+
+    // Bottom Coordinate Input Bar
+    egui::Panel::bottom("modeler_coord_bar")
+        .exact_size(28.0)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Coords (x,y | @dx,dy | @L<deg):");
+                let resp = ui.add(
+                    egui::TextEdit::singleline(&mut cad.coord_input)
+                        .desired_width(180.0)
+                        .hint_text("e.g. 20,10 or @10<45"),
+                );
+                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    let last = cad.draft_pts.last().copied();
+                    if let Some(pt) = parse_coord_input(&cad.coord_input, last) {
+                        if cad.tool.is_polyline_tool() {
+                            cad.draft_pts.push(pt);
+                            *status_message = format!("Added point ({:.3}, {:.3})", pt.x, pt.y);
+                        }
+                        cad.coord_input.clear();
+                    } else {
+                        *status_message =
+                            "Invalid coordinate format. Use x,y or @dx,dy or @L<deg.".to_string();
+                    }
+                }
+                ui.separator();
+                if let Some(hp) = cad.hover_world {
+                    ui.monospace(format!("x = {:8.3} m   y = {:8.3} m", hp.x, hp.y));
+                }
+            });
+        });
+
+    // Central 2D CAD Canvas
+    egui::CentralPanel::default().show(ui, |ui| {
+        if let Some(act) = show_cad_canvas(ui, cad, &doc.project, None, None, false) {
+            match act {
+                CanvasAction::FinishExternal(pts) => {
+                    doc.edit("Draw External Boundary", |p| p.external = pts);
+                    cad.tool = CadTool::Select;
+                    *status_message = "External boundary updated.".to_string();
+                }
+                CanvasAction::FinishMaterialBoundary(pts) => {
+                    doc.edit("Add Material Boundary", |p| p.material_boundaries.push(pts));
+                    *status_message = "Material boundary added.".to_string();
+                }
+                CanvasAction::FinishWaterTable(mut pts) => {
+                    pts.sort_by(|a, b| a.x.total_cmp(&b.x));
+                    doc.edit("Draw Water Table", |p| p.water_table = Some(pts));
+                    *status_message = "Water table updated.".to_string();
+                }
+                CanvasAction::FinishTensionCrack(pts) => {
+                    doc.edit("Draw Tension Crack", |p| p.tension_crack = Some(pts));
+                    *status_message = "Tension crack updated.".to_string();
+                }
+                CanvasAction::FinishUserSurface(pts) => {
+                    doc.edit("Draw User Slip Surface", |p| {
+                        p.surfaces.user_surface = Some(pts);
+                        p.surfaces.user_circle = None;
+                    });
+                    *status_message = "User slip surface updated.".to_string();
+                }
+                CanvasAction::AddSupport(sp) => {
+                    doc.edit("Add Support", |p| p.supports.push(sp));
+                    *status_message = "Support element added.".to_string();
+                }
+                CanvasAction::AssignMaterial { point, material } => {
+                    doc.edit("Assign Material", |p| {
+                        p.assignments
+                            .push(MaterialAssignment::new(point, material.clone()));
+                    });
+                    *status_message =
+                        format!("Assigned '{material}' at ({:.2}, {:.2})", point.x, point.y);
+                }
+                CanvasAction::StatusMessage(msg) => {
+                    *status_message = msg;
+                }
+            }
+        }
+    });
+}

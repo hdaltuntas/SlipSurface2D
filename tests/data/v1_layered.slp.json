@@ -1,5 +1,5 @@
 {
-  "format": "slipsurface-le",
+  "format": "slipsurface2d",
   "version": 1,
   "name": "Layered slope with water table",
   "materials": [

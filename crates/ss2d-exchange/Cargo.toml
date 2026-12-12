@@ -1,0 +1,28 @@
+[package]
+name = "ss2d-exchange"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "2D DXF import/export and embedded Rhai scripting engine"
+
+[dependencies]
+dxf.workspace = true
+indexmap.workspace = true
+regex-lite.workspace = true
+rhai.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ss2d-core.workspace = true
+ss2d-geometry.workspace = true
+ss2d-lem.workspace = true
+ss2d-materials.workspace = true
+ss2d-optimizer.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+float-cmp.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
