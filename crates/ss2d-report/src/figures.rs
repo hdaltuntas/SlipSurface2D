@@ -305,8 +305,12 @@ pub fn ensure_report_figures(
                 && out.global_min.is_some()
                 && provided.global_min.is_none()
             {
-                out.methods
-                    .insert(key, out.global_min.as_ref().unwrap().clone());
+                if let Some(global) = out.global_min.clone() {
+                    out.methods.insert(key, global);
+                } else {
+                    out.methods
+                        .insert(key, render_method_result_png(results, m, show_contours)?);
+                }
             } else {
                 out.methods
                     .insert(key, render_method_result_png(results, m, show_contours)?);
@@ -964,7 +968,7 @@ fn fill_geo_polygon(
     }
 
     let mut pb = PathBuilder::new();
-    for tri in indices.chunks_exact(3) {
+    for tri in indices.as_chunks::<3>().0 {
         let p0 = Point2::new(verts[tri[0] * 2], verts[tri[0] * 2 + 1]);
         let p1 = Point2::new(verts[tri[1] * 2], verts[tri[1] * 2 + 1]);
         let p2 = Point2::new(verts[tri[2] * 2], verts[tri[2] * 2 + 1]);
@@ -2464,6 +2468,7 @@ fn stroke_line(
     pixmap.stroke_path(&path, &paint, &stroke, Transform::identity(), clip);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn stroke_polyline(
     pixmap: &mut Pixmap,
     view: &ViewTransform,
@@ -2606,6 +2611,7 @@ fn measure_text_skia(font: &FontRef<'_>, text: &str, px_size: f32) -> f32 {
     w
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_text_skia(
     pixmap: &mut Pixmap,
     font: &FontRef<'_>,

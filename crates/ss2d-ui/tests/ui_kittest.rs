@@ -1,7 +1,9 @@
 use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use ss2d_core::{examples::acads_2b_project, LemMethod, MaterialModel};
+use ss2d_core::{
+    examples::acads_2b_project, Annotation, AnnotationKind, LemMethod, MaterialModel, Point2,
+};
 use ss2d_optimizer::run_analysis;
 use ss2d_ui::{SlipSurfaceApp, WorkspaceMode};
 
@@ -73,20 +75,61 @@ fn interpret_workspace_renders_results_slices_and_plots_cleanly() {
     app.results = Some(results);
     app.mode = WorkspaceMode::Interpret;
     app.cad.selected_slice = Some(5);
+    app.cad.selected_item = Some(ss2d_ui::cad::DocItem::ResultNote(0));
+
+    let text_note = Annotation {
+        kind: AnnotationKind::Text,
+        pts: vec![Point2::new(22.0, 12.0)],
+        color: "#c0392b".to_string(),
+        width: 1.5,
+        fill: None,
+        text: "Crest check".to_string(),
+        size: 12,
+        bold: false,
+        box_bg: true,
+        extra: Default::default(),
+    };
+    app.doc.project.result_annotations.push(text_note);
+    app.doc.project.annotations.push(Annotation {
+        kind: AnnotationKind::Arrow,
+        pts: vec![Point2::new(18.0, 8.0), Point2::new(28.0, 14.0)],
+        color: "#1b2a3a".to_string(),
+        width: 1.5,
+        fill: None,
+        text: String::new(),
+        size: 10,
+        bold: false,
+        box_bg: true,
+        extra: Default::default(),
+    });
+    app.doc.project.annotations.push(Annotation {
+        kind: AnnotationKind::Ellipse,
+        pts: vec![Point2::new(28.0, 8.0), Point2::new(36.0, 14.0)],
+        color: "#1b2a3a".to_string(),
+        width: 1.5,
+        fill: Some("#f6d65a".to_string()),
+        text: String::new(),
+        size: 10,
+        bold: false,
+        box_bg: true,
+        extra: Default::default(),
+    });
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1280.0, 800.0))
         .with_accessibility_check(false)
         .build_ui(|ui| {
+            let mut status = String::new();
             ss2d_ui::interpret::show_interpret(
                 ui,
-                &app.doc,
+                &mut app.doc,
                 &mut app.cad,
                 app.results.as_ref(),
                 &mut app.active_method,
                 &mut app.slice_plot_kind,
                 &mut app.dialogs.info_viewer_open,
                 &mut app.dialogs.report_export_open,
+                &mut status,
             );
         });
     harness.step();

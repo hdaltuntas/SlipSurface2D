@@ -1,13 +1,14 @@
 //! Console executable `slipsurface2d-cli`: headless batch analysis for terminals and scripts.
 //!
 //! Unlike the GUI executable `slipsurface2d`, this binary uses the console subsystem on
-//! Windows, so shells wait for it, show its output in order and report its exit code.
+//! Windows, so shells wait for it, show its output in order and report its exit code. It does
+//! not link eframe/egui or any windowing/graphics dependency.
 
 use std::path::PathBuf;
 
 use clap::Parser;
+use ss2d_batch::run_batch;
 use ss2d_core::APP_VERSION;
-use ss2d_ui::batch::run_batch;
 
 #[derive(Debug, Parser)]
 #[command(

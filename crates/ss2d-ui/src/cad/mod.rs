@@ -3,7 +3,10 @@
 //! and Interpret overlays.
 
 use eframe::egui::{self, Color32, ColorImage, Pos2, Rect, Sense, Stroke, TextureHandle, Vec2};
-use ss2d_core::{BBox, LemMethod, Load, Point2, Project, SlipSurfaceDef, SupportPlacement};
+use ss2d_core::{
+    point_segment_distance, Annotation, AnnotationKind, BBox, LemMethod, Load, Point2, Project,
+    SlipSurfaceDef, SupportPlacement,
+};
 use ss2d_geometry::{
     triangulate_polygon, CircularSurface, PolylineSurface, SlipSurface, SlopeGeometry,
     SplineSurface,
@@ -24,6 +27,11 @@ pub enum CadTool {
     DrawSupport,
     AssignMaterial,
     Measure,
+    NoteText,
+    NoteLine,
+    NoteArrow,
+    NoteRect,
+    NoteEllipse,
 }
 
 impl CadTool {
@@ -39,7 +47,26 @@ impl CadTool {
             Self::DrawSupport => "Support",
             Self::AssignMaterial => "Assign Material",
             Self::Measure => "Measure",
+            Self::NoteText => "Note Text",
+            Self::NoteLine => "Note Line",
+            Self::NoteArrow => "Note Arrow",
+            Self::NoteRect => "Note Rectangle",
+            Self::NoteEllipse => "Note Ellipse",
         }
+    }
+
+    pub const fn is_note_tool(self) -> bool {
+        matches!(
+            self,
+            Self::NoteText | Self::NoteLine | Self::NoteArrow | Self::NoteRect | Self::NoteEllipse
+        )
+    }
+
+    pub const fn is_note_shape_tool(self) -> bool {
+        matches!(
+            self,
+            Self::NoteLine | Self::NoteArrow | Self::NoteRect | Self::NoteEllipse
+        )
     }
 
     pub const fn is_polyline_tool(self) -> bool {
@@ -54,6 +81,36 @@ impl CadTool {
                 | Self::Measure
         )
     }
+}
+
+/// A project object selectable from the Interpret Document Viewer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DocItem {
+    External,
+    Material(usize),
+    MaterialBoundary(usize),
+    WaterTable,
+    TensionCrack,
+    UserSurface,
+    Load(usize),
+    Support(usize),
+    Facing(usize),
+    Note(usize),
+    ResultNote(usize),
+}
+
+/// In-progress drag of a note/shape.
+#[derive(Debug, Clone, Copy)]
+pub struct NoteDrag {
+    pub item: DocItem,
+    pub delta: Point2,
+}
+
+/// Text editor state for a selected text note.
+#[derive(Debug, Clone)]
+pub struct NoteEditor {
+    pub item: DocItem,
+    pub text: String,
 }
 
 /// Display overlay toggles for Interpret mode.
@@ -88,12 +145,16 @@ pub struct CadState {
     pub ortho_enabled: bool,
     pub osnap_enabled: bool,
     pub coord_input: String,
+    pub note_text: String,
     pub tool: CadTool,
     pub draft_pts: Vec<Point2>,
     pub hover_world: Option<Point2>,
     pub active_material_idx: usize,
     pub active_support_type_idx: usize,
     pub selected_slice: Option<usize>,
+    pub selected_item: Option<DocItem>,
+    pub note_drag: Option<NoteDrag>,
+    pub note_editor: Option<NoteEditor>,
     pub fit_requested: bool,
     pub display: InterpretDisplay,
     contour_tex_key: Option<(LemMethod, usize)>,
@@ -111,12 +172,16 @@ impl Default for CadState {
             ortho_enabled: false,
             osnap_enabled: true,
             coord_input: String::new(),
+            note_text: "Note".to_string(),
             tool: CadTool::Select,
             draft_pts: Vec::new(),
             hover_world: None,
             active_material_idx: 0,
             active_support_type_idx: 0,
             selected_slice: None,
+            selected_item: None,
+            note_drag: None,
+            note_editor: None,
             fit_requested: true,
             display: InterpretDisplay::default(),
             contour_tex_key: None,
@@ -327,7 +392,16 @@ pub enum CanvasAction {
     FinishTensionCrack(Vec<Point2>),
     FinishUserSurface(Vec<Point2>),
     AddSupport(SupportPlacement),
-    AssignMaterial { point: Point2, material: String },
+    AssignMaterial {
+        point: Point2,
+        material: String,
+    },
+    AddNote(Annotation),
+    MoveNote {
+        result: bool,
+        index: usize,
+        delta: Point2,
+    },
     StatusMessage(String),
 }
 
@@ -385,8 +459,73 @@ pub fn show_cad_canvas(
         }
     }
 
+    // Drag a selected note/shape with the Select tool.
+    if response.drag_started_by(egui::PointerButton::Primary) && cad.tool == CadTool::Select {
+        if let Some(ptr) = response.interact_pointer_pos() {
+            if canvas_rect.contains(ptr) {
+                let raw = cad.screen_to_world(ptr, canvas_rect);
+                let tol = 10.0 / cad.pixels_per_meter.max(0.1);
+                if let Some(item) = hit_test_annotations(project, is_interpret, raw, tol) {
+                    cad.selected_item = Some(item);
+                    cad.selected_slice = None;
+                    cad.note_drag = Some(NoteDrag {
+                        item,
+                        delta: Point2::new(0.0, 0.0),
+                    });
+                }
+            }
+        }
+    }
+    if response.dragged_by(egui::PointerButton::Primary) {
+        if let Some(drag) = &mut cad.note_drag {
+            let delta = response.drag_delta();
+            drag.delta.x += delta.x as f64 / cad.pixels_per_meter.max(1e-6);
+            drag.delta.y -= delta.y as f64 / cad.pixels_per_meter.max(1e-6);
+        }
+    }
+    if response.drag_stopped_by(egui::PointerButton::Primary) {
+        if let Some(drag) = cad.note_drag.take() {
+            let distance = (drag.delta.x * drag.delta.x + drag.delta.y * drag.delta.y).sqrt();
+            if distance > 1e-9 {
+                let (result, index) = match drag.item {
+                    DocItem::Note(index) => (false, index),
+                    DocItem::ResultNote(index) => (true, index),
+                    _ => (false, usize::MAX),
+                };
+                if index != usize::MAX {
+                    action = Some(CanvasAction::MoveNote {
+                        result,
+                        index,
+                        delta: drag.delta,
+                    });
+                }
+            }
+        }
+    }
+
+    // Double-click a text note to edit it in place (modal text editor).
+    if response.double_clicked_by(egui::PointerButton::Primary) && cad.tool == CadTool::Select {
+        if let Some(ptr) = response.interact_pointer_pos() {
+            if canvas_rect.contains(ptr) {
+                let raw = cad.screen_to_world(ptr, canvas_rect);
+                let tol = 10.0 / cad.pixels_per_meter.max(0.1);
+                if let Some(item) = hit_test_annotations(project, is_interpret, raw, tol) {
+                    if let Some(annotation) = annotation_for_item(project, item) {
+                        if annotation.kind == AnnotationKind::Text {
+                            cad.selected_item = Some(item);
+                            cad.note_editor = Some(NoteEditor {
+                                item,
+                                text: annotation.text.clone(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Keyboard shortcuts for active draft
-    if !is_interpret && !cad.draft_pts.is_empty() {
+    if !cad.draft_pts.is_empty() {
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             cad.draft_pts.clear();
             action = Some(CanvasAction::StatusMessage(
@@ -398,10 +537,7 @@ pub fn show_cad_canvas(
     }
 
     // Mouse clicks
-    if response.clicked_by(egui::PointerButton::Secondary)
-        && !is_interpret
-        && !cad.draft_pts.is_empty()
-    {
+    if response.clicked_by(egui::PointerButton::Secondary) && !cad.draft_pts.is_empty() {
         action = finalize_draft(cad, project);
     } else if response.clicked_by(egui::PointerButton::Primary) {
         if let Some(ptr) = response.interact_pointer_pos() {
@@ -410,21 +546,70 @@ pub fn show_cad_canvas(
                 let snapped = cad.apply_snaps(raw, project, canvas_rect);
 
                 if is_interpret {
-                    // Click to select slice in Interpret mode
-                    if let (Some(res), Some(m)) = (results, active_method) {
-                        if let Some(sr) = res.results.get(&m) {
-                            let mut hit = None;
-                            for i in 0..sr.slices.b.len() {
-                                if raw.x >= sr.slices.xl[i] && raw.x <= sr.slices.xr[i] {
-                                    hit = Some(i);
-                                    break;
+                    if cad.tool == CadTool::NoteText {
+                        action = Some(CanvasAction::AddNote(note_annotation(
+                            CadTool::NoteText,
+                            vec![snapped],
+                            &cad.note_text,
+                        )));
+                    } else if cad.tool.is_note_shape_tool() {
+                        cad.draft_pts.push(snapped);
+                        if cad.draft_pts.len() >= 2 {
+                            let pts = std::mem::take(&mut cad.draft_pts);
+                            action = Some(CanvasAction::AddNote(note_annotation(
+                                cad.tool,
+                                pts,
+                                &cad.note_text,
+                            )));
+                        }
+                    } else {
+                        let tol = 10.0 / cad.pixels_per_meter.max(0.1);
+                        if let Some(item) = hit_test_annotations(project, true, raw, tol) {
+                            cad.selected_item = Some(item);
+                            cad.selected_slice = None;
+                        } else if let (Some(res), Some(m)) = (results, active_method) {
+                            // Click to select slice in Interpret mode
+                            if let Some(sr) = res.results.get(&m) {
+                                let mut hit = None;
+                                for i in 0..sr.slices.b.len() {
+                                    if raw.x >= sr.slices.xl[i] && raw.x <= sr.slices.xr[i] {
+                                        hit = Some(i);
+                                        break;
+                                    }
                                 }
+                                cad.selected_slice = hit;
+                                cad.selected_item = None;
                             }
-                            cad.selected_slice = hit;
                         }
                     }
                 } else {
+                    let tol = 10.0 / cad.pixels_per_meter.max(0.1);
                     match cad.tool {
+                        CadTool::Select => {
+                            if let Some(item) = hit_test_annotations(project, false, raw, tol) {
+                                cad.selected_item = Some(item);
+                            } else {
+                                cad.selected_item = None;
+                            }
+                        }
+                        CadTool::NoteText => {
+                            action = Some(CanvasAction::AddNote(note_annotation(
+                                CadTool::NoteText,
+                                vec![snapped],
+                                &cad.note_text,
+                            )));
+                        }
+                        t if t.is_note_shape_tool() => {
+                            cad.draft_pts.push(snapped);
+                            if cad.draft_pts.len() >= 2 {
+                                let pts = std::mem::take(&mut cad.draft_pts);
+                                action = Some(CanvasAction::AddNote(note_annotation(
+                                    cad.tool,
+                                    pts,
+                                    &cad.note_text,
+                                )));
+                            }
+                        }
                         CadTool::AssignMaterial => {
                             if let Some(mat) = project.materials.get(cad.active_material_idx) {
                                 action = Some(CanvasAction::AssignMaterial {
@@ -533,7 +718,8 @@ pub fn show_cad_canvas(
     }
 
     // Draw soil regions (triangulated via earcutr)
-    if let Ok(geom) = SlopeGeometry::from_project(project) {
+    let geometry = SlopeGeometry::from_project(project).ok();
+    if let Some(geom) = &geometry {
         let mat_colors: std::collections::HashMap<&str, Color32> = project
             .materials
             .iter()
@@ -849,8 +1035,37 @@ pub fn show_cad_canvas(
         }
     }
 
+    // Drawing notes / shapes (project notes on both workspaces, result notes in Interpret)
+    for (index, annotation) in project.annotations.iter().enumerate() {
+        let offset = cad
+            .note_drag
+            .filter(|drag| drag.item == DocItem::Note(index))
+            .map(|drag| drag.delta)
+            .unwrap_or(Point2::new(0.0, 0.0));
+        draw_annotation(cad, &canvas_painter, canvas_rect, annotation, offset);
+    }
+    if is_interpret {
+        for (index, annotation) in project.result_annotations.iter().enumerate() {
+            let offset = cad
+                .note_drag
+                .filter(|drag| drag.item == DocItem::ResultNote(index))
+                .map(|drag| drag.delta)
+                .unwrap_or(Point2::new(0.0, 0.0));
+            draw_annotation(cad, &canvas_painter, canvas_rect, annotation, offset);
+        }
+    }
+
+    // Selected Document Viewer object (draw on top of the model and result overlays)
+    draw_document_highlight(
+        cad,
+        project,
+        geometry.as_ref(),
+        &canvas_painter,
+        canvas_rect,
+    );
+
     // Active draft rubber-band preview
-    if !is_interpret && !cad.draft_pts.is_empty() {
+    if !cad.draft_pts.is_empty() {
         let mut pts: Vec<Pos2> = cad
             .draft_pts
             .iter()
@@ -937,6 +1152,187 @@ pub fn show_cad_canvas(
     action
 }
 
+fn note_annotation(tool: CadTool, pts: Vec<Point2>, text: &str) -> Annotation {
+    let kind = match tool {
+        CadTool::NoteLine => AnnotationKind::Line,
+        CadTool::NoteArrow => AnnotationKind::Arrow,
+        CadTool::NoteRect => AnnotationKind::Rect,
+        CadTool::NoteEllipse => AnnotationKind::Ellipse,
+        _ => AnnotationKind::Text,
+    };
+    Annotation {
+        kind,
+        pts,
+        color: "#c0392b".to_string(),
+        width: 1.5,
+        fill: matches!(kind, AnnotationKind::Rect | AnnotationKind::Ellipse)
+            .then(|| "#f6d65a".to_string()),
+        text: if kind == AnnotationKind::Text {
+            let text = text.trim();
+            if text.is_empty() {
+                "Note".to_string()
+            } else {
+                text.to_string()
+            }
+        } else {
+            String::new()
+        },
+        size: 12,
+        bold: false,
+        box_bg: true,
+        extra: Default::default(),
+    }
+}
+
+fn annotation_for_item(project: &Project, item: DocItem) -> Option<&Annotation> {
+    match item {
+        DocItem::Note(index) => project.annotations.get(index),
+        DocItem::ResultNote(index) => project.result_annotations.get(index),
+        _ => None,
+    }
+}
+
+fn annotation_hit(annotation: &Annotation, p: Point2, tol: f64) -> bool {
+    match annotation.kind {
+        AnnotationKind::Text => annotation
+            .pts
+            .first()
+            .is_some_and(|point| point.distance_to(p) <= 2.0 * tol),
+        AnnotationKind::Line | AnnotationKind::Arrow => annotation
+            .pts
+            .windows(2)
+            .any(|w| point_segment_distance(p, w[0], w[1]).0 <= tol),
+        AnnotationKind::Rect | AnnotationKind::Ellipse => {
+            if annotation.pts.len() < 2 {
+                return false;
+            }
+            let a = annotation.pts[0];
+            let b = annotation.pts[1];
+            let min_x = a.x.min(b.x) - tol;
+            let max_x = a.x.max(b.x) + tol;
+            let min_y = a.y.min(b.y) - tol;
+            let max_y = a.y.max(b.y) + tol;
+            p.x >= min_x && p.x <= max_x && p.y >= min_y && p.y <= max_y
+        }
+    }
+}
+
+fn hit_test_annotations(
+    project: &Project,
+    is_interpret: bool,
+    p: Point2,
+    tol: f64,
+) -> Option<DocItem> {
+    if is_interpret {
+        for (i, annotation) in project.result_annotations.iter().enumerate().rev() {
+            if annotation_hit(annotation, p, tol) {
+                return Some(DocItem::ResultNote(i));
+            }
+        }
+    }
+    for (i, annotation) in project.annotations.iter().enumerate().rev() {
+        if annotation_hit(annotation, p, tol) {
+            return Some(DocItem::Note(i));
+        }
+    }
+    None
+}
+
+fn draw_annotation(
+    cad: &CadState,
+    painter: &egui::Painter,
+    rect: Rect,
+    annotation: &Annotation,
+    offset: Point2,
+) {
+    let color = parse_hex_color(&annotation.color, 255);
+    let stroke = Stroke::new(annotation.width.max(0.3) as f32, color);
+    let fill = annotation
+        .fill
+        .as_deref()
+        .map(|hex| parse_hex_color(hex, 70));
+    let screen = |p: Point2| cad.world_to_screen(Point2::new(p.x + offset.x, p.y + offset.y), rect);
+    match annotation.kind {
+        AnnotationKind::Text => {
+            let Some(&point) = annotation.pts.first() else {
+                return;
+            };
+            let pos = screen(point);
+            let size = (annotation.size as f32).clamp(6.0, 48.0);
+            let font = egui::FontId::proportional(size);
+            let galley = painter.layout_no_wrap(annotation.text.clone(), font, color);
+            let origin = Pos2::new(pos.x, pos.y - galley.size().y);
+            if annotation.box_bg {
+                let box_rect = Rect::from_min_size(origin, galley.size()).expand(3.0);
+                painter.rect_filled(
+                    box_rect,
+                    2.0,
+                    fill.unwrap_or_else(|| Color32::from_rgba_unmultiplied(255, 255, 255, 200)),
+                );
+            }
+            painter.galley(origin, galley, color);
+        }
+        AnnotationKind::Line | AnnotationKind::Arrow => {
+            if annotation.pts.len() < 2 {
+                return;
+            }
+            let a = screen(annotation.pts[0]);
+            let b = screen(annotation.pts[1]);
+            painter.line_segment([a, b], stroke);
+            if annotation.kind == AnnotationKind::Arrow {
+                let dir = b - a;
+                let len = dir.length().max(1e-3);
+                let ux = dir.x / len;
+                let uy = dir.y / len;
+                let head = 12.0_f32;
+                let wing = 5.0_f32;
+                painter.line_segment(
+                    [
+                        b,
+                        Pos2::new(b.x - ux * head - uy * wing, b.y - uy * head + ux * wing),
+                    ],
+                    stroke,
+                );
+                painter.line_segment(
+                    [
+                        b,
+                        Pos2::new(b.x - ux * head + uy * wing, b.y - uy * head - ux * wing),
+                    ],
+                    stroke,
+                );
+            }
+        }
+        AnnotationKind::Rect => {
+            if annotation.pts.len() < 2 {
+                return;
+            }
+            let a = screen(annotation.pts[0]);
+            let b = screen(annotation.pts[1]);
+            let box_rect = Rect::from_two_pos(a, b);
+            if let Some(fill) = fill {
+                painter.rect_filled(box_rect, 0.0, fill);
+            }
+            painter.rect_stroke(box_rect, 0.0, stroke, egui::StrokeKind::Inside);
+        }
+        AnnotationKind::Ellipse => {
+            if annotation.pts.len() < 2 {
+                return;
+            }
+            let a = screen(annotation.pts[0]);
+            let b = screen(annotation.pts[1]);
+            let center = a + (b - a) * 0.5;
+            let radius = Vec2::new(
+                ((b.x - a.x).abs() * 0.5).max(1.0),
+                ((b.y - a.y).abs() * 0.5).max(1.0),
+            );
+            if let Some(fill) = fill {
+                painter.add(egui::Shape::ellipse_filled(center, radius, fill));
+            }
+            painter.add(egui::Shape::ellipse_stroke(center, radius, stroke));
+        }
+    }
+}
+
 fn finalize_draft(cad: &mut CadState, _project: &Project) -> Option<CanvasAction> {
     let pts = std::mem::take(&mut cad.draft_pts);
     match cad.tool {
@@ -947,7 +1343,177 @@ fn finalize_draft(cad: &mut CadState, _project: &Project) -> Option<CanvasAction
         CadTool::DrawWaterTable if pts.len() >= 2 => Some(CanvasAction::FinishWaterTable(pts)),
         CadTool::DrawTensionCrack if pts.len() >= 2 => Some(CanvasAction::FinishTensionCrack(pts)),
         CadTool::DrawUserSurface if pts.len() >= 2 => Some(CanvasAction::FinishUserSurface(pts)),
+        t if t.is_note_shape_tool() && pts.len() >= 2 => Some(CanvasAction::AddNote(
+            note_annotation(t, pts, &cad.note_text),
+        )),
         _ => None,
+    }
+}
+
+fn highlight_polyline(
+    cad: &CadState,
+    painter: &egui::Painter,
+    rect: Rect,
+    pts: &[Point2],
+    closed: bool,
+    stroke: Stroke,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let mut screen: Vec<Pos2> = pts.iter().map(|&p| cad.world_to_screen(p, rect)).collect();
+    if closed && screen.first() != screen.last() {
+        screen.push(screen[0]);
+    }
+    painter.add(egui::Shape::line(screen, stroke));
+}
+
+fn highlight_point(cad: &CadState, painter: &egui::Painter, rect: Rect, p: Point2, color: Color32) {
+    let pos = cad.world_to_screen(p, rect);
+    painter.circle_filled(pos, 7.0, Color32::from_rgba_unmultiplied(245, 179, 0, 70));
+    painter.circle_stroke(pos, 7.0, Stroke::new(2.5, color));
+}
+
+fn draw_document_highlight(
+    cad: &CadState,
+    project: &Project,
+    geometry: Option<&SlopeGeometry>,
+    painter: &egui::Painter,
+    rect: Rect,
+) {
+    let Some(item) = cad.selected_item else {
+        return;
+    };
+    let color = Color32::from_rgb(0xf5, 0xb3, 0x00);
+    let glow = Color32::from_rgba_unmultiplied(245, 179, 0, 65);
+    let line = Stroke::new(3.5, color);
+
+    match item {
+        DocItem::External => {
+            highlight_polyline(cad, painter, rect, &project.external, true, line);
+        }
+        DocItem::Material(idx) => {
+            let Some(material) = project.materials.get(idx) else {
+                return;
+            };
+            if let Some(geom) = geometry {
+                for region in geom.regions.iter().filter(|r| r.material == material.name) {
+                    let (verts, tris) = triangulate_polygon(&region.polygon);
+                    let screen: Vec<Pos2> = verts
+                        .iter()
+                        .map(|&p| cad.world_to_screen(p, rect))
+                        .collect();
+                    for tri in tris {
+                        painter.add(egui::Shape::convex_polygon(
+                            vec![screen[tri[0]], screen[tri[1]], screen[tri[2]]],
+                            glow,
+                            Stroke::NONE,
+                        ));
+                    }
+                    for ring in std::iter::once(region.polygon.exterior())
+                        .chain(region.polygon.interiors().iter())
+                    {
+                        let pts: Vec<Point2> =
+                            ring.coords().map(|c| Point2::new(c.x, c.y)).collect();
+                        highlight_polyline(cad, painter, rect, &pts, true, line);
+                    }
+                }
+            }
+        }
+        DocItem::MaterialBoundary(idx) => {
+            if let Some(pts) = project.material_boundaries.get(idx) {
+                highlight_polyline(cad, painter, rect, pts, false, line);
+            }
+        }
+        DocItem::WaterTable => {
+            if let Some(pts) = &project.water_table {
+                highlight_polyline(cad, painter, rect, pts, false, line);
+            }
+        }
+        DocItem::TensionCrack => {
+            if let Some(pts) = &project.tension_crack {
+                highlight_polyline(cad, painter, rect, pts, false, line);
+            }
+        }
+        DocItem::UserSurface => {
+            if let Some(pts) = &project.surfaces.user_surface {
+                highlight_polyline(cad, painter, rect, pts, false, line);
+            }
+        }
+        DocItem::Load(idx) => {
+            if let Some(load) = project.loads.get(idx) {
+                match load {
+                    Load::Distributed { points, .. } => {
+                        highlight_polyline(cad, painter, rect, points, false, line);
+                        highlight_point(
+                            cad,
+                            painter,
+                            rect,
+                            Point2::new(
+                                0.5 * (points[0].x + points[1].x),
+                                0.5 * (points[0].y + points[1].y),
+                            ),
+                            color,
+                        );
+                    }
+                    Load::Line { point, .. } => {
+                        highlight_point(cad, painter, rect, *point, color);
+                    }
+                }
+            }
+        }
+        DocItem::Support(idx) => {
+            if let Some(support) = project.supports.get(idx) {
+                highlight_polyline(cad, painter, rect, &[support.a, support.b], false, line);
+                highlight_point(cad, painter, rect, support.a, color);
+                highlight_point(cad, painter, rect, support.b, color);
+            }
+        }
+        DocItem::Facing(idx) => {
+            if let Some(facing) = project.facings.get(idx) {
+                let pts = facing.display_points();
+                highlight_polyline(cad, painter, rect, &pts, false, line);
+            }
+        }
+        DocItem::Note(idx) | DocItem::ResultNote(idx) => {
+            let offset = cad
+                .note_drag
+                .filter(|drag| drag.item == item)
+                .map(|drag| drag.delta)
+                .unwrap_or(Point2::new(0.0, 0.0));
+            let annotations = if matches!(item, DocItem::Note(_)) {
+                &project.annotations
+            } else {
+                &project.result_annotations
+            };
+            if let Some(annotation) = annotations.get(idx) {
+                if annotation.pts.len() == 1 {
+                    let p = annotation.pts[0];
+                    highlight_point(
+                        cad,
+                        painter,
+                        rect,
+                        Point2::new(p.x + offset.x, p.y + offset.y),
+                        color,
+                    );
+                } else if annotation.pts.len() >= 2 {
+                    let p0 = annotation.pts[0];
+                    let p1 = annotation.pts[annotation.pts.len() - 1];
+                    let a =
+                        cad.world_to_screen(Point2::new(p0.x + offset.x, p0.y + offset.y), rect);
+                    let b =
+                        cad.world_to_screen(Point2::new(p1.x + offset.x, p1.y + offset.y), rect);
+                    let bounds = Rect::from_two_pos(a, b).expand(6.0);
+                    painter.rect_filled(bounds, 3.0, glow);
+                    painter.rect_stroke(
+                        bounds,
+                        3.0,
+                        Stroke::new(2.0, color),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -968,7 +1534,7 @@ fn draw_simple_polygon(
     }
     if let Ok(indices) = earcutr::earcut(&flat, &[], 2) {
         let screen: Vec<Pos2> = pts.iter().map(|&p| cad.world_to_screen(p, rect)).collect();
-        for tri in indices.chunks_exact(3) {
+        for tri in indices.as_chunks::<3>().0 {
             painter.add(egui::Shape::convex_polygon(
                 vec![screen[tri[0]], screen[tri[1]], screen[tri[2]]],
                 fill,
@@ -1030,6 +1596,7 @@ fn draw_slip_surface_def(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ss2d_core::empty_project;
 
     #[test]
     fn coord_input_parser_handles_absolute_relative_and_polar() {
@@ -1044,5 +1611,36 @@ mod tests {
         let pol = parse_coord_input("@10<90", Some(Point2::new(1.0, 2.0))).unwrap();
         assert!((pol.x - 1.0).abs() < 1e-9);
         assert!((pol.y - 12.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn note_annotations_have_expected_kind_text_and_hit_areas() {
+        let text = note_annotation(CadTool::NoteText, vec![Point2::new(5.0, 5.0)], "  ");
+        assert_eq!(text.kind, AnnotationKind::Text);
+        assert_eq!(text.text, "Note");
+
+        let line = note_annotation(
+            CadTool::NoteArrow,
+            vec![Point2::new(0.0, 0.0), Point2::new(10.0, 0.0)],
+            "ignored",
+        );
+        assert_eq!(line.kind, AnnotationKind::Arrow);
+        assert!(line.text.is_empty());
+        assert!(annotation_hit(&line, Point2::new(5.0, 0.05), 0.1));
+
+        let rect = note_annotation(
+            CadTool::NoteRect,
+            vec![Point2::new(0.0, 0.0), Point2::new(4.0, 2.0)],
+            "",
+        );
+        assert!(annotation_hit(&rect, Point2::new(2.0, 1.0), 0.1));
+        assert!(!annotation_hit(&rect, Point2::new(8.0, 1.0), 0.1));
+
+        let mut project = empty_project();
+        project.annotations.push(rect);
+        assert_eq!(
+            hit_test_annotations(&project, false, Point2::new(2.0, 1.0), 0.1),
+            Some(DocItem::Note(0))
+        );
     }
 }

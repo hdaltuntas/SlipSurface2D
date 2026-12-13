@@ -41,7 +41,10 @@ pub use math::{
     Point2, PALETTE,
 };
 pub use methods::{EquilibriumKind, IntersliceFunction, LemMethod};
-pub use project::{Project, BASE_VERSION, FORMAT, VERSION};
+pub use project::{
+    Project, BASE_VERSION, FORMAT, MAX_ITERATIONS, MAX_N_CTRL, MAX_N_SLICES, MAX_PROJECT_BYTES,
+    VERSION,
+};
 pub use settings::{
     today_timestamp, AdvancedSettings, DisplaySettings, FailureDirection, FixedCircle,
     GeneralSettings, GroundwaterMethod, GroundwaterSettings, MethodSettings, NoncircularShape,

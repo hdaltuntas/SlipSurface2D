@@ -3,7 +3,6 @@
 
 #[cfg(test)]
 use float_cmp as _;
-use {regex_lite as _, ss2d_geometry as _, ss2d_lem as _, ss2d_materials as _};
 
 pub mod dxf_io;
 pub mod scripting;

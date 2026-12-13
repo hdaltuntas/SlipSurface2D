@@ -1,6 +1,9 @@
 # Rust / Cargo build artifacts
 /target
 
+# Locally packaged release artifacts (see release/README.md)
+/release/artifacts/
+
 # IDE / editor settings (kept out of the repository)
 .idea/
 .vscode/

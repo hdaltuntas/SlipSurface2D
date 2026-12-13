@@ -528,6 +528,7 @@ impl FlowBuilder {
     }
 
     /// Emit a single-style wrapped paragraph with automatic page-break flow.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_paragraph(
         &mut self,
         fonts: &FontSet,

@@ -13,11 +13,13 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            platform: windows-x86_64
             artifact: slipsurface2d-windows-x86_64.exe
             bin: target/release/slipsurface2d.exe
             cli_artifact: slipsurface2d-cli-windows-x86_64.exe
             cli_bin: target/release/slipsurface2d-cli.exe
           - os: ubuntu-latest
+            platform: linux-x86_64
             artifact: slipsurface2d-linux-x86_64
             bin: target/release/slipsurface2d
             cli_artifact: slipsurface2d-cli-linux-x86_64
@@ -31,17 +33,28 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev pkg-config
-      - name: Build release binary
-        run: cargo build --release --bin slipsurface2d --bin slipsurface2d-cli
-      - name: Stage release artifact
+      - name: Build GUI and console binaries
+        run: |
+          cargo build --release -p ss2d-ui --bin slipsurface2d
+          cargo build --release -p ss2d-cli --bin slipsurface2d-cli
+      - name: Stage release artifacts
         shell: bash
         run: |
-          cp "${{ matrix.bin }}" "${{ matrix.artifact }}"
-          cp "${{ matrix.cli_bin }}" "${{ matrix.cli_artifact }}"
+          platform="${{ matrix.platform }}"
+          out="release/artifacts/${GITHUB_REF_NAME}/${platform}"
+          mkdir -p "$out"
+          cp "${{ matrix.bin }}" "$out/${{ matrix.artifact }}"
+          cp "${{ matrix.cli_bin }}" "$out/${{ matrix.cli_artifact }}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd "$out" && sha256sum "${{ matrix.artifact }}" "${{ matrix.cli_artifact }}" > "SHA256SUMS-${platform}.txt")
+          else
+            (cd "$out" && shasum -a 256 "${{ matrix.artifact }}" "${{ matrix.cli_artifact }}" > "SHA256SUMS-${platform}.txt")
+          fi
       - name: Upload to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            ${{ matrix.artifact }}
-            ${{ matrix.cli_artifact }}
+            release/artifacts/${{ github.ref_name }}/${{ matrix.platform }}/${{ matrix.artifact }}
+            release/artifacts/${{ github.ref_name }}/${{ matrix.platform }}/${{ matrix.cli_artifact }}
+            release/artifacts/${{ github.ref_name }}/${{ matrix.platform }}/SHA256SUMS-${{ matrix.platform }}.txt
           generate_release_notes: true

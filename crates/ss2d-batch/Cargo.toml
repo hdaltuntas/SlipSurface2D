@@ -1,0 +1,13 @@
+[package]
+name = "ss2d-batch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Headless batch analysis and PDF export workflow for SlipSurface2D"
+
+[dependencies]
+ss2d-core.workspace = true
+ss2d-optimizer.workspace = true
+ss2d-report.workspace = true

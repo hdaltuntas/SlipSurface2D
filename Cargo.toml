@@ -8,7 +8,9 @@ members = [
     "crates/ss2d-optimizer",
     "crates/ss2d-exchange",
     "crates/ss2d-report",
+    "crates/ss2d-batch",
     "crates/ss2d-ui",
+    "crates/ss2d-cli",
 ]
 default-members = ["crates/ss2d-ui"]
 
@@ -28,6 +30,7 @@ ss2d-lem = { path = "crates/ss2d-lem" }
 ss2d-optimizer = { path = "crates/ss2d-optimizer" }
 ss2d-exchange = { path = "crates/ss2d-exchange" }
 ss2d-report = { path = "crates/ss2d-report" }
+ss2d-batch = { path = "crates/ss2d-batch" }
 
 # Core serialization, collections & error handling
 serde = { version = "1.0", features = ["derive"] }
@@ -36,22 +39,15 @@ indexmap = { version = "2.14", features = ["serde"] }
 thiserror = "2.0"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
 tempfile = "3.27"
-regex-lite = "0.1"
-log = "0.4"
 parking_lot = "0.12"
-itertools = "0.15"
 float-cmp = "0.9"
 
-# Computational geometry, spatial indexing, triangulation & contours (100% pure Rust)
+# Computational geometry, spatial indexing & triangulation (100% pure Rust)
 geo = "0.29"
-geo-types = "0.7"
 earcutr = "0.4"
 rstar = "0.12"
-contour = "0.13"
-nalgebra = "0.33"
 
-# Parallelism & deterministic RNG
-rayon = "1.10"
+# Deterministic RNG
 rand = "0.8"
 rand_chacha = "0.3"
 rand_distr = "0.4"
@@ -61,11 +57,9 @@ dxf = "0.6"
 rhai = { version = "1.21", features = ["sync", "serde"] }
 
 # Pure-Rust PDF reporting, TrueType font shaping/metrics & headless vector figure rendering
-printpdf = "0.13"
 lopdf = "0.47"
 pdf-writer = "0.12"
 ttf-parser = "0.25"
-owned_ttf_parser = "0.25"
 tiny-skia = "0.12"
 ab_glyph = "0.2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
@@ -75,10 +69,7 @@ flate2 = { version = "1.1", default-features = false, features = ["rust_backend"
 clap = { version = "4.6", features = ["derive"] }
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wgpu", "wayland", "x11"] }
 egui = "0.38"
-egui_extras = { version = "0.38", features = ["image", "svg"] }
 egui_plot = "0.39"
 egui_kittest = "0.38"
 rfd = "0.18"
-arboard = "3.7"
-webbrowser = "1.2"
 directories = "6.0"

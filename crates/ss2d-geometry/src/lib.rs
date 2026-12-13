@@ -1,7 +1,6 @@
 //! `ss2d-geometry`: Planar region builder from Slide2-style boundaries, ground & water-table
 //! profiles, slip-surface representations (Circular, Polyline, Clamped B-spline), and geometric intersections.
 
-use geo_types as _;
 #[cfg(test)]
 use {float_cmp as _, serde_json as _, tempfile as _};
 

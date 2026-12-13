@@ -1098,7 +1098,11 @@ impl DialogHub {
         .show(ctx, |ui| {
             if self.report_opts.project.is_empty() {
                 self.report_opts.project = doc.project.summary.title.clone();
+            }
+            if self.report_opts.author.is_empty() {
                 self.report_opts.author = doc.project.summary.author.clone();
+            }
+            if self.report_opts.company.is_empty() {
                 self.report_opts.company = doc.project.summary.company.clone();
             }
             egui::Grid::new("pdf_export_grid")
@@ -1125,6 +1129,12 @@ impl DialogHub {
                     ui.label("Company:");
                     ui.add(
                         egui::TextEdit::singleline(&mut self.report_opts.company)
+                            .desired_width(220.0),
+                    );
+                    ui.end_row();
+                    ui.label("Checker:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.report_opts.checker)
                             .desired_width(220.0),
                     );
                     ui.end_row();
@@ -1155,7 +1165,18 @@ impl DialogHub {
                         .set_file_name("SlipSurface2D_Report.pdf")
                         .save_file()
                     {
-                        match build_pdf(res, &path, &self.report_opts, &ReportFigures::default()) {
+                        // Notes may have been added or edited after the analysis. The report
+                        // figures must use the annotations currently in the document.
+                        let mut report_results = res.clone();
+                        report_results.project.annotations = doc.project.annotations.clone();
+                        report_results.project.result_annotations =
+                            doc.project.result_annotations.clone();
+                        match build_pdf(
+                            &report_results,
+                            &path,
+                            &self.report_opts,
+                            &ReportFigures::default(),
+                        ) {
                             Ok(pages) => {
                                 let msg = format!(
                                     "Exported {pages}-page PDF report to {}",
@@ -1163,6 +1184,11 @@ impl DialogHub {
                                 );
                                 self.report_status = msg.clone();
                                 *status_message = msg;
+                                crate::prefs::save_report_identity(
+                                    &self.report_opts.author,
+                                    &self.report_opts.checker,
+                                    &self.report_opts.company,
+                                );
                             }
                             Err(err) => {
                                 self.report_status = format!("PDF export failed: {err}");
@@ -1181,6 +1207,13 @@ impl DialogHub {
                 ui.label(&self.report_status);
             }
         });
+        if !open {
+            crate::prefs::save_report_identity(
+                &self.report_opts.author,
+                &self.report_opts.checker,
+                &self.report_opts.company,
+            );
+        }
         self.report_export_open = open;
     }
 
@@ -1225,6 +1258,24 @@ impl DialogHub {
                     if st.best_fos.is_finite() {
                         ui.label(format!("Best FS so far: {:.3}", st.best_fos));
                     }
+                    if let Some(elapsed) = worker.elapsed_secs() {
+                        ui.label(format!("Elapsed: {}", format_elapsed(elapsed)));
+                        let method_frac = if st.maxiter > 0 {
+                            (st.generation as f64 / st.maxiter as f64).clamp(0.0, 1.0)
+                        } else {
+                            0.0
+                        };
+                        let overall = ((st.method_index as f64 + method_frac)
+                            / st.n_methods.max(1) as f64)
+                            .clamp(0.0, 1.0);
+                        if overall > 0.02 && overall < 1.0 {
+                            let remaining = elapsed * (1.0 - overall) / overall;
+                            ui.label(format!(
+                                "Estimated remaining: {}",
+                                format_elapsed(remaining)
+                            ));
+                        }
+                    }
                 } else {
                     ui.label("Initializing geometry and materials...");
                     ui.spinner();
@@ -1234,5 +1285,16 @@ impl DialogHub {
                     worker.cancel();
                 }
             });
+    }
+}
+
+fn format_elapsed(seconds: f64) -> String {
+    let seconds = seconds.max(0.0);
+    if seconds < 60.0 {
+        format!("{seconds:.1} s")
+    } else {
+        let minutes = (seconds / 60.0).floor() as u64;
+        let rest = seconds - minutes as f64 * 60.0;
+        format!("{minutes}m {rest:04.1}s")
     }
 }

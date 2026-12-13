@@ -10,14 +10,10 @@ description = "Pure-Rust A4 engineering PDF report generator using bundled Sourc
 [dependencies]
 ab_glyph.workspace = true
 chrono.workspace = true
-contour.workspace = true
 earcutr.workspace = true
 flate2.workspace = true
 image.workspace = true
-lopdf.workspace = true
-owned_ttf_parser.workspace = true
 pdf-writer.workspace = true
-printpdf.workspace = true
 serde.workspace = true
 ss2d-core.workspace = true
 ss2d-geometry.workspace = true
@@ -30,5 +26,6 @@ ttf-parser.workspace = true
 
 [dev-dependencies]
 float-cmp.workspace = true
+lopdf.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

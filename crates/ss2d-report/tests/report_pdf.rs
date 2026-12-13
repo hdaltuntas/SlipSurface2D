@@ -10,10 +10,12 @@ fn build_pdf_produces_valid_multipage_document_with_figures_and_outlines() {
 
     let tmp = tempfile::tempdir().unwrap();
     let pdf_path = tmp.path().join("talbingo_report.pdf");
-    let mut opts = ReportOptions::default();
-    opts.title = "SlipSurface2D — Talbingo Dam Report (Türkçe Test: ğüşıöç)".to_string();
-    opts.author = "Hasan Deniz Altuntaş".to_string();
-    opts.project = p.summary.title.clone();
+    let opts = ReportOptions {
+        title: "SlipSurface2D — Talbingo Dam Report (Türkçe Test: ğüşıöç)".to_string(),
+        author: "Hasan Deniz Altuntaş".to_string(),
+        project: p.summary.title.clone(),
+        ..ReportOptions::default()
+    };
 
     let page_count =
         build_pdf(&results, &pdf_path, &opts, &ReportFigures::default()).expect("build_pdf");

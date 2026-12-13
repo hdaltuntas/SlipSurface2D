@@ -2,7 +2,6 @@
 //! ponded water, tension-crack water), external loads & supports/facings, all 9 Limit Equilibrium
 //! solvers, multi-method surface runner, and engineering text report formatting.
 
-use {chrono as _, itertools as _, nalgebra as _, rayon as _};
 #[cfg(test)]
 use {float_cmp as _, serde_json as _, tempfile as _};
 

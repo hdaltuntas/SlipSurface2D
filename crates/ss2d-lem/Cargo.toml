@@ -8,12 +8,8 @@ repository.workspace = true
 description = "Vertical slicing, pore pressures, loads/supports/facings, and all 9 Limit Equilibrium solvers"
 
 [dependencies]
-chrono.workspace = true
 geo.workspace = true
 indexmap.workspace = true
-itertools.workspace = true
-nalgebra.workspace = true
-rayon.workspace = true
 serde.workspace = true
 ss2d-core.workspace = true
 ss2d-geometry.workspace = true

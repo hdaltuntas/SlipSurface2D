@@ -36,6 +36,11 @@ pub fn show_modeler(
                 CadTool::DrawSupport,
                 CadTool::AssignMaterial,
                 CadTool::Measure,
+                CadTool::NoteText,
+                CadTool::NoteLine,
+                CadTool::NoteArrow,
+                CadTool::NoteRect,
+                CadTool::NoteEllipse,
             ];
             for t in tools {
                 let selected = cad.tool == t;
@@ -65,6 +70,17 @@ pub fn show_modeler(
                 {
                     cad.draft_pts.clear();
                 }
+            }
+
+            ui.separator();
+            ui.strong("Notes");
+            ui.add(
+                egui::TextEdit::singleline(&mut cad.note_text)
+                    .desired_width(132.0)
+                    .hint_text("Note text"),
+            );
+            if cad.tool.is_note_tool() {
+                ui.small(format!("Click to place: {}", cad.tool.label()));
             }
 
             ui.separator();
@@ -220,6 +236,39 @@ pub fn show_modeler(
                 CanvasAction::AddSupport(sp) => {
                     doc.edit("Add Support", |p| p.supports.push(sp));
                     *status_message = "Support element added.".to_string();
+                }
+                CanvasAction::AddNote(annotation) => {
+                    let idx = doc.project.annotations.len();
+                    doc.edit("Add Note", |p| p.annotations.push(annotation));
+                    cad.selected_item = Some(crate::cad::DocItem::Note(idx));
+                    cad.tool = CadTool::Select;
+                    *status_message = "Drawing note added.".to_string();
+                }
+                CanvasAction::MoveNote {
+                    result,
+                    index,
+                    delta,
+                } => {
+                    if result {
+                        doc.edit("Move Result Note", |p| {
+                            if let Some(annotation) = p.result_annotations.get_mut(index) {
+                                for point in &mut annotation.pts {
+                                    point.x += delta.x;
+                                    point.y += delta.y;
+                                }
+                            }
+                        });
+                    } else {
+                        doc.edit("Move Note", |p| {
+                            if let Some(annotation) = p.annotations.get_mut(index) {
+                                for point in &mut annotation.pts {
+                                    point.x += delta.x;
+                                    point.y += delta.y;
+                                }
+                            }
+                        });
+                    }
+                    *status_message = "Drawing note moved.".to_string();
                 }
                 CanvasAction::AssignMaterial { point, material } => {
                     doc.edit("Assign Material", |p| {

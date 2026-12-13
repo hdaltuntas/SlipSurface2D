@@ -1,5 +1,8 @@
 //! Headless batch analysis shared by the GUI executable (`--batch`) and the console
 //! executable `slipsurface2d-cli`.
+//!
+//! This crate intentionally depends only on the calculation and reporting crates, never on the
+//! GUI, so a headless build does not need a windowing system or graphics stack.
 
 use std::path::Path;
 

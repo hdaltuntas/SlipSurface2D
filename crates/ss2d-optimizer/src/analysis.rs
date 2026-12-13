@@ -4,9 +4,7 @@ use std::time::Instant;
 
 use chrono::Local;
 use indexmap::IndexMap;
-use ss2d_core::{
-    LemMethod, NoncircularShape, Point2, Project, SearchEffort, SlipSurfaceDef, SurfaceType,
-};
+use ss2d_core::{LemMethod, NoncircularShape, Point2, Project, SlipSurfaceDef, SurfaceType};
 use ss2d_geometry::{CircularSurface, PolylineSurface, SlipSurface, SlopeGeometry};
 use ss2d_lem::text_report::{fmt_g, format_project_header, is_convex_slices};
 use ss2d_lem::{analyze_surface, SliceOptions, SolverOptions};
@@ -24,6 +22,8 @@ pub struct AnalysisResults {
     pub geometry: SlopeGeometry,
     pub results: IndexMap<LemMethod, SearchResult>,
     pub errors: IndexMap<LemMethod, String>,
+    /// Non-fatal per-method notices, for example one failed direction of a ±kv seismic case.
+    pub warnings: IndexMap<LemMethod, String>,
     pub elapsed_secs: f64,
     pub finished_at: String,
 }
@@ -112,11 +112,7 @@ pub fn search_settings(
     method: LemMethod,
 ) -> Result<SearchSettings> {
     let s = &p.surfaces;
-    let (popsize, maxiter) = match s.effort {
-        SearchEffort::Fast => (12, 45),
-        SearchEffort::Normal => (20, 80),
-        SearchEffort::Fine => (30, 140),
-    };
+    let (popsize, maxiter) = s.effort.pop_and_iter();
     let surface_kind = match s.surface_type {
         SurfaceType::Noncircular => match s.noncircular_shape {
             NoncircularShape::Spline => SearchSurfaceKind::Spline,
@@ -171,6 +167,7 @@ pub fn run_analysis(
 
     let mut results: IndexMap<LemMethod, SearchResult> = IndexMap::new();
     let mut errors: IndexMap<LemMethod, String> = IndexMap::new();
+    let mut warnings: IndexMap<LemMethod, String> = IndexMap::new();
     let n_methods = methods.len();
     let cases = kv_cases(project);
 
@@ -193,6 +190,7 @@ pub fn run_analysis(
     fn finish_kv_cases(
         results: &mut IndexMap<LemMethod, SearchResult>,
         errors: &mut IndexMap<LemMethod, String>,
+        warnings: &mut IndexMap<LemMethod, String>,
         n_cases: usize,
         method: LemMethod,
         failures: &[(f64, String)],
@@ -200,7 +198,6 @@ pub fn run_analysis(
         if failures.is_empty() {
             return;
         }
-        results.shift_remove(&method);
         let msg = if n_cases > 1 {
             failures
                 .iter()
@@ -210,7 +207,13 @@ pub fn run_analysis(
         } else {
             failures[0].1.clone()
         };
-        errors.insert(method, msg);
+        if results.contains_key(&method) {
+            // At least one vertical seismic direction produced a valid result. Keep it and
+            // report the failed direction as a non-fatal warning.
+            warnings.insert(method, msg);
+        } else {
+            errors.insert(method, msg);
+        }
     }
 
     if project.surfaces.surface_type == SurfaceType::User {
@@ -330,7 +333,14 @@ pub fn run_analysis(
                     kv,
                 );
             }
-            finish_kv_cases(&mut results, &mut errors, cases.len(), m, &failures);
+            finish_kv_cases(
+                &mut results,
+                &mut errors,
+                &mut warnings,
+                cases.len(),
+                m,
+                &failures,
+            );
         }
     } else {
         for (i, &m) in methods.iter().enumerate() {
@@ -352,7 +362,14 @@ pub fn run_analysis(
                     Err(err) => failures.push((kv, err.to_string())),
                 }
             }
-            finish_kv_cases(&mut results, &mut errors, cases.len(), m, &failures);
+            finish_kv_cases(
+                &mut results,
+                &mut errors,
+                &mut warnings,
+                cases.len(),
+                m,
+                &failures,
+            );
         }
     }
 
@@ -361,6 +378,7 @@ pub fn run_analysis(
         geometry: geom,
         results,
         errors,
+        warnings,
         elapsed_secs: t0.elapsed().as_secs_f64(),
         finished_at: Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
     })
@@ -406,6 +424,13 @@ pub fn is_convex_surface(res: &SearchResult, tol_deg: f64) -> bool {
 pub fn method_notes(results: &AnalysisResults) -> Vec<String> {
     let mut notes = Vec::new();
     let p = &results.project;
+    for (method, warning) in &results.warnings {
+        notes.push(format!(
+            "{}: one seismic direction did not produce an admissible result ({}); the other direction is reported.",
+            method.display_name(),
+            warning
+        ));
+    }
     let reinforced =
         !p.supports.is_empty() || !p.support_patterns.is_empty() || !p.facings.is_empty();
     if results.results.contains_key(&LemMethod::JanbuCorrected) && reinforced {

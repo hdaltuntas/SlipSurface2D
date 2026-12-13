@@ -801,7 +801,7 @@ fn build_body_sections(
             )));
             spans.push(TextSpan::regular(format!(
                 "{}). ",
-                surface_short_summary(&gres.surface, &units.length_unit())
+                surface_short_summary(&gres.surface, units.length_unit())
             )));
             if let Some(target) = opts.target_fs.filter(|&t| t > 0.0 && t.is_finite()) {
                 spans.push(TextSpan::regular(format!(
@@ -1142,8 +1142,7 @@ fn build_body_sections(
                     )
                 } else {
                     format!(
-                        "Circular search ({}, effort = '{}' [pop={}, iter={}], seed = {})",
-                        project.surfaces.search,
+                        "Circular search (effort = '{}' [pop={}, iter={}], seed = {})",
                         project.surfaces.effort.key(),
                         pop,
                         max_gen,
@@ -1637,7 +1636,7 @@ fn build_body_sections(
                         "Figure {fig_no} — Governing critical slip surface ({}, FS = {:.3}, {}, exit x = {:.2} {}, entry x = {:.2} {})",
                         gm.display_name(),
                         gres.fos,
-                        surface_short_summary(&gres.surface, &units.length_unit()),
+                        surface_short_summary(&gres.surface, units.length_unit()),
                         exit_x,
                         units.length_unit(),
                         entry_x,
@@ -1675,7 +1674,7 @@ fn build_body_sections(
                                 "Figure {fig_no} — {} critical surface (FS = {:.3}, {}, exit x = {:.2} {}, entry x = {:.2} {})",
                                 m.display_name(),
                                 res.fos,
-                                surface_short_summary(&res.surface, &units.length_unit()),
+                                surface_short_summary(&res.surface, units.length_unit()),
                                 exit_x,
                                 units.length_unit(),
                                 entry_x,
@@ -1883,7 +1882,7 @@ fn build_body_sections(
                 &build_polyline_coord_table(
                     format!("Table {table_no} — External boundary vertices"),
                     &project.external,
-                    &units.length_unit(),
+                    units.length_unit(),
                 ),
             );
         }
@@ -1895,7 +1894,7 @@ fn build_body_sections(
                     &build_polyline_coord_table(
                         format!("Table {table_no} — Material boundary {} vertices", idx + 1),
                         mb,
-                        &units.length_unit(),
+                        units.length_unit(),
                     ),
                 );
             }
@@ -1913,7 +1912,7 @@ fn build_body_sections(
                     &build_polyline_coord_table(
                         format!("Table {table_no} — Piezometric water-table vertices"),
                         wt,
-                        &units.length_unit(),
+                        units.length_unit(),
                     ),
                 );
             }
@@ -1926,7 +1925,7 @@ fn build_body_sections(
                     &build_polyline_coord_table(
                         format!("Table {table_no} — Tension crack boundary vertices"),
                         tc,
-                        &units.length_unit(),
+                        units.length_unit(),
                     ),
                 );
             }
@@ -1939,7 +1938,7 @@ fn build_body_sections(
                     &build_polyline_coord_table(
                         format!("Table {table_no} — User-defined slip-surface vertices"),
                         us,
-                        &units.length_unit(),
+                        units.length_unit(),
                     ),
                 );
             }
@@ -1956,10 +1955,10 @@ fn build_body_sections(
                         format!(
                             "Table {table_no} — Governing critical slip-surface profile ({}, {})",
                             gm.display_name(),
-                            surface_short_summary(&gres.surface, &units.length_unit())
+                            surface_short_summary(&gres.surface, units.length_unit())
                         ),
                         &pts,
-                        &units.length_unit(),
+                        units.length_unit(),
                     ),
                 );
             }
@@ -2034,12 +2033,12 @@ fn build_critical_fs_table(
         } else {
             "N/C".to_string()
         };
-        let lam_txt = if res.lem.lam.is_finite() && res.lem.lam.abs() > 0.0 {
-            format!("{:.4}", res.lem.lam)
-        } else if matches!(m, LemMethod::Spencer | LemMethod::Gle) && res.lem.lam.is_finite() {
+        let lam_txt = if res.lem.lam.is_finite()
+            && (res.lem.lam.abs() > 0.0 || matches!(m, LemMethod::Spencer | LemMethod::Gle))
+        {
             format!("{:.4}", res.lem.lam)
         } else {
-            "—".to_string()
+            "–".to_string()
         };
         let f0_txt = if m == LemMethod::JanbuCorrected && res.lem.janbu_f0.is_finite() {
             format!("{:.3}", res.lem.janbu_f0)

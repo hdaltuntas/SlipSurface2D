@@ -6,8 +6,8 @@ use std::path::PathBuf;
 
 use clap::Parser;
 use eframe::egui;
+use ss2d_batch::run_batch;
 use ss2d_core::APP_VERSION;
-use ss2d_ui::batch::run_batch;
 use ss2d_ui::SlipSurfaceApp;
 
 #[derive(Debug, Parser)]

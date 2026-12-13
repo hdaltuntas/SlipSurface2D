@@ -2,9 +2,8 @@
 //! Source Sans 3 TrueType fonts and headless vector figure rendering.
 
 use {
-    ab_glyph as _, chrono as _, contour as _, earcutr as _, flate2 as _, image as _, lopdf as _,
-    owned_ttf_parser as _, pdf_writer as _, printpdf as _, ss2d_geometry as _, ss2d_lem as _,
-    ss2d_materials as _, tiny_skia as _,
+    ab_glyph as _, chrono as _, earcutr as _, flate2 as _, image as _, pdf_writer as _,
+    ss2d_geometry as _, ss2d_lem as _, ss2d_materials as _, tiny_skia as _,
 };
 #[cfg(test)]
 use {float_cmp as _, serde_json as _, tempfile as _};

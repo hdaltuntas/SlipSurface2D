@@ -418,3 +418,22 @@ fn validation_and_display_fallback_and_patch_rules() {
     .unwrap();
     assert!((hit.x - 5.0).abs() < 1e-12 && (hit.y - 5.0).abs() < 1e-12);
 }
+
+#[test]
+fn rejects_unreasonably_large_solver_settings_and_project_files() {
+    let mut p = acads_1a_project();
+    p.methods.n_slices = MAX_N_SLICES + 1;
+    assert!(p.validate().is_err());
+    p.methods.n_slices = 30;
+
+    p.methods.max_iter = MAX_ITERATIONS + 1;
+    assert!(p.validate().is_err());
+    p.methods.max_iter = 75;
+
+    p.surfaces.n_ctrl = MAX_N_CTRL + 1;
+    assert!(p.validate().is_err());
+    p.surfaces.n_ctrl = 4;
+
+    let oversized = " ".repeat(MAX_PROJECT_BYTES as usize + 1);
+    assert!(Project::from_json_str(&oversized).is_err());
+}

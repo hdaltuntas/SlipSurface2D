@@ -10,7 +10,6 @@ description = "2D planar region arrangement, slope geometry, slip surfaces, and 
 [dependencies]
 earcutr.workspace = true
 geo.workspace = true
-geo-types.workspace = true
 rstar.workspace = true
 serde.workspace = true
 ss2d-core.workspace = true

@@ -1,5 +1,6 @@
 //! Moment-equilibrium solvers (`ordinary`, `bishop_simplified`) and `check_admissibility`
 //!.
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
 
 use ss2d_core::{LemMethod, SlipSurfaceDef};
 use ss2d_materials::StrengthContext;

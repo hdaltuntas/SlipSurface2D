@@ -4,6 +4,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
+use std::time::Instant;
 
 use eframe::egui;
 use parking_lot::Mutex;
@@ -16,6 +17,7 @@ pub struct AnalysisWorker {
     cancelled: Arc<AtomicBool>,
     status: Arc<Mutex<Option<SearchStatus>>>,
     finished: Arc<Mutex<Option<Result<AnalysisResults, String>>>>,
+    started_at: Arc<Mutex<Option<Instant>>>,
 }
 
 impl Default for AnalysisWorker {
@@ -31,11 +33,19 @@ impl AnalysisWorker {
             cancelled: Arc::new(AtomicBool::new(false)),
             status: Arc::new(Mutex::new(None)),
             finished: Arc::new(Mutex::new(None)),
+            started_at: Arc::new(Mutex::new(None)),
         }
     }
 
     pub fn is_running(&self) -> bool {
         self.running.load(Ordering::Acquire)
+    }
+
+    /// Wall-clock time since the current job started, if one is running.
+    pub fn elapsed_secs(&self) -> Option<f64> {
+        self.started_at
+            .lock()
+            .map(|started| started.elapsed().as_secs_f64())
     }
 
     pub fn cancel(&self) {
@@ -59,11 +69,13 @@ impl AnalysisWorker {
         self.cancelled.store(false, Ordering::Release);
         *self.status.lock() = None;
         *self.finished.lock() = None;
+        *self.started_at.lock() = Some(Instant::now());
 
         let running = Arc::clone(&self.running);
         let cancelled = Arc::clone(&self.cancelled);
         let status_slot = Arc::clone(&self.status);
         let finished_slot = Arc::clone(&self.finished);
+        let started_slot = Arc::clone(&self.started_at);
 
         thread::spawn(move || {
             let mut cb = |st: &SearchStatus| -> bool {
@@ -79,6 +91,7 @@ impl AnalysisWorker {
             };
 
             *finished_slot.lock() = Some(outcome);
+            *started_slot.lock() = None;
             running.store(false, Ordering::Release);
             ctx.request_repaint();
         });

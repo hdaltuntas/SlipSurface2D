@@ -33,6 +33,15 @@ pub const FORMAT: &str = "slipsurface2d";
 /// Maximum project schema version supported.
 pub const VERSION: u32 = 4;
 
+/// Maximum accepted `.slp.json` size (16 MiB). Prevents a damaged or hostile file from forcing a
+/// huge allocation before validation can run.
+pub const MAX_PROJECT_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Reasonable upper bounds for search/solver settings loaded from a project file.
+pub const MAX_N_SLICES: usize = 1_000;
+pub const MAX_N_CTRL: usize = 128;
+pub const MAX_ITERATIONS: usize = 100_000;
+
 /// Default written schema version unless v4 features (staged B-bar loading or SHANSEP OCR profile) are used.
 pub const BASE_VERSION: u32 = 3;
 
@@ -286,15 +295,30 @@ impl Project {
                 "Number of slices: an integer of at least 3 is required.",
             ));
         }
+        if self.methods.n_slices > MAX_N_SLICES {
+            return Err(CoreError::validation(format!(
+                "Number of slices must not exceed {MAX_N_SLICES}.",
+            )));
+        }
         if self.methods.max_iter < 1 {
             return Err(CoreError::validation(
                 "Number of iterations: an integer of at least 1 is required.",
             ));
         }
+        if self.methods.max_iter > MAX_ITERATIONS {
+            return Err(CoreError::validation(format!(
+                "Number of iterations must not exceed {MAX_ITERATIONS}.",
+            )));
+        }
         if self.surfaces.n_ctrl < 2 {
             return Err(CoreError::validation(
                 "Number of control points: an integer of at least 2 is required.",
             ));
+        }
+        if self.surfaces.n_ctrl > MAX_N_CTRL {
+            return Err(CoreError::validation(format!(
+                "Number of control points must not exceed {MAX_N_CTRL}.",
+            )));
         }
         if !(0.0..=1.0).contains(&self.methods.f_start)
             || !(0.0..=1.0).contains(&self.methods.f_end)
@@ -482,12 +506,28 @@ impl Project {
 
     /// Parse a `Project` from a JSON string.
     pub fn from_json_str(s: &str) -> Result<Self> {
+        if s.len() as u64 > MAX_PROJECT_BYTES {
+            return Err(CoreError::validation(format!(
+                "Project files larger than {} MiB are not accepted.",
+                MAX_PROJECT_BYTES / (1024 * 1024)
+            )));
+        }
         let val: Value = serde_json::from_str(s)?;
         Self::from_json_value(val)
     }
 
     /// Load a `.slp.json` file from disk.
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        let size = fs::metadata(path)?.len();
+        if size > MAX_PROJECT_BYTES {
+            return Err(CoreError::validation(format!(
+                "{} is {:.1} MiB; project files larger than {} MiB are not accepted.",
+                path.display(),
+                size as f64 / (1024.0 * 1024.0),
+                MAX_PROJECT_BYTES / (1024 * 1024)
+            )));
+        }
         let content = fs::read_to_string(path)?;
         Self::from_json_str(&content)
     }

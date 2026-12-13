@@ -2,7 +2,7 @@
 //! piecewise-linear polyline, and clamped B-spline), slip-centre FS contour map generation,
 //! progress callbacks, and full project multi-method analysis orchestration.
 
-use {chrono as _, contour as _, rayon as _, ss2d_materials as _};
+use {chrono as _, ss2d_materials as _};
 #[cfg(test)]
 use {float_cmp as _, serde_json as _, tempfile as _};
 

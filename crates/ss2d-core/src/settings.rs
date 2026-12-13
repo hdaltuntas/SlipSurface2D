@@ -509,12 +509,12 @@ impl SearchEffort {
         }
     }
 
-    /// `(popsize, maxiter)` tuple.
+    /// `(popsize, maxiter)` tuple used by the critical-surface search and shown in reports.
     pub const fn pop_and_iter(self) -> (usize, usize) {
         match self {
-            Self::Fast => (12, 50),
+            Self::Fast => (12, 45),
             Self::Normal => (20, 80),
-            Self::Fine => (30, 150),
+            Self::Fine => (30, 140),
         }
     }
 }
@@ -615,6 +615,8 @@ fn de_range<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<[f64;
 pub struct SurfaceSettings {
     #[serde(default, deserialize_with = "null_as_default")]
     pub surface_type: SurfaceType,
+    /// Legacy search-strategy label kept for project-file compatibility; the optimizer uses
+    /// `effort`, `surface_type` and `noncircular_shape` instead.
     #[serde(default = "default_search_strategy", deserialize_with = "de_search")]
     pub search: String,
     #[serde(default, deserialize_with = "null_as_default")]

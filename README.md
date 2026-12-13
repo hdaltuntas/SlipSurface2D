@@ -11,19 +11,20 @@ searches for the critical slip surface and its factor of safety (FS) with the cl
 methods of slices — Bishop, Janbu, Spencer, Morgenstern-Price/GLE and others.
 
 The workflow follows the layout geotechnical engineers know from commercial tools such as
-Slide2: a **Modeler** window for building the model and a separate **Interpret** window for
+Slide2: a **Modeler** workspace for building the model and a separate **Interpret** workspace for
 the results, which shows a slip-centre FS contour map, the critical surface, slice data and
 a professional PDF report.
 
 The interface and reports are in English. The program is written entirely in **Rust**
 (native GUI with eframe / egui, no separate runtime required) and runs on
-Windows, Linux and macOS as a single executable, `slipsurface2d`. GitHub Actions
-checks and tests the whole Cargo workspace on Ubuntu and Windows.
+Windows, Linux and macOS as a single executable, `slipsurface2d`; the published release
+binaries cover Windows and Linux. GitHub Actions checks and tests the whole Cargo workspace on
+Ubuntu and Windows.
 
 > **Status.** SlipSurface2D 0.1.0 is the first release. The calculation engine, project
 > files, DXF exchange, scripting and PDF report are complete; the desktop GUI is still being
-> completed. Some Modeler / Interpret features described below (for example the Document
-> Viewer, notes and shapes, and some keyboard shortcuts) may not be available yet.
+> completed. Drawing notes/shapes can be created, selected, moved, deleted and text notes edited;
+> some other visual tools described below are still being completed.
 
 > **Engineering disclaimer.** SlipSurface2D is provided without any warranty. Results
 > depend entirely on the input geometry, strength parameters, groundwater and loads.
@@ -64,7 +65,7 @@ checks and tests the whole Cargo workspace on Ubuntu and Windows.
   GLE/Morgenstern-Price (four interslice functions).
 - **Circular, non-circular and user-defined slip surfaces** with an automatic global search
   (differential evolution + Nelder-Mead), slope limits and a minimum depth.
-- **Eleven strength models** — Mohr-Coulomb, generalized Hoek-Brown, Hoek-Brown (mb, s, a),
+- **Twelve strength models** — Mohr-Coulomb, generalized Hoek-Brown, Hoek-Brown (mb, s, a),
   Undrained (Tresca), SHANSEP, Hardening Soil, SANISAND, power-law envelope, Power Curve,
   Barton-Bandis, CNI rock mass.
 - **Groundwater** by water table (with per-material Hu) or Ru coefficient, ponded water,
@@ -73,17 +74,17 @@ checks and tests the whole Cargo workspace on Ubuntu and Windows.
   geosynthetics, micro-piles and bored piles, single or as automatically placed
   **anchor / pile patterns**; **shotcrete + wire-mesh facing**.
 - **CAD-style drawing** with rulers, adaptive grid, SNAP / GRID / ORTHO / OSNAP, typed
-  coordinates (`x,y`, `@dx,dy`, `@length<angle`) and unlimited undo/redo.
+  coordinates (`x,y`, `@dx,dy`, `@length<angle`) and 100-step undo/redo.
 - **Results**: slip-centre FS contour map with a banded legend, critical surface, lowest
   25 surfaces, FS legend for all methods, slice query, text report and notes/shapes on the
   drawing.
 - **Detailed computing dialog** showing method, search stage, generation, surfaces
-  evaluated / valid / rejected, best FS, elapsed and remaining time and a log.
+  evaluated / valid / rejected, best FS, elapsed and estimated remaining time.
 - **Professional PDF report** with cover, contents, summary, tables, figures and appendices.
 - **DXF import/export** of the geometry and a built-in, sandboxed **Rhai scripting** console.
 - **Headless batch mode** — analyse a project and export the PDF report from the command
   line without opening the GUI.
-- Light / dark theme, windows sized to the detected screen.
+- Light / dark theme (remembered), F11 full screen.
 
 ---
 
@@ -110,7 +111,9 @@ with Git (or download and extract its source archive) and run from the repositor
 
 ```bash
 cargo run --release                 # build and start the desktop application
-cargo build --release               # build only: target/release/slipsurface2d(.exe) and -cli(.exe)
+cargo build --release               # build only: target/release/slipsurface2d(.exe)
+cargo build --release -p ss2d-ui -p ss2d-cli
+                                    # build the GUI and the headless console binary
 ```
 
 The default workspace member is the GUI crate `ss2d-ui`, so `cargo run` starts the
@@ -123,6 +126,21 @@ On Linux the GUI needs the usual X11 / Wayland development libraries to build:
 sudo apt install libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
   libxkbcommon-dev libssl-dev libgtk-3-dev pkg-config                      # Debian / Ubuntu
 ```
+
+### Packaging a release locally
+
+The `release/` directory contains helper scripts that build both binaries, stage them under
+`release/artifacts/v<version>/<platform>/`, write a SHA-256 checksum file and create an archive:
+
+```powershell
+./release/build.ps1                 # Windows
+```
+
+```sh
+sh ./release/build.sh               # Linux / macOS
+```
+
+The GitHub Actions release workflow uses the same `release/artifacts/<tag>/<platform>/` layout.
 
 ### Command line
 
@@ -140,7 +158,7 @@ slipsurface2d-cli examples/acads_1a.slp.json --pdf report.pdf # ... and export t
 
 When building from source, put the arguments after `--`, for example
 `cargo run --release -- --batch examples/acads_1a.slp.json`, or run the console binary with
-`cargo run --release --bin slipsurface2d-cli -- examples/acads_1a.slp.json`.
+`cargo run --release -p ss2d-cli -- examples/acads_1a.slp.json`.
 
 Batch analysis prints the text report to stdout and messages to stderr, and returns exit code
 0 on success, 1 if the project cannot be loaded or the analysis or the PDF export fails, and 2
@@ -174,16 +192,17 @@ shows its own toolbar.
 5. **Surfaces** — choose circular, non-circular or a drawn user surface, the search effort
    and optional slope limits (entry/exit ranges).
 6. **Compute (F5)** — the computing dialog shows the progress; when finished, the results
-   open in the **Interpret** window.
-7. **Interpret** — review the critical surfaces of all methods, query slices, add notes and
+   open in the **Interpret** workspace.
+7. **Interpret** — review the critical surfaces of all methods, query slices and
    create the **PDF report** (Ctrl+P).
 
-Every edit can be undone (Ctrl+Z / Ctrl+Y). Changing the model invalidates the results and
-asks for a new computation; display-only changes (colours, labels, notes) do not.
+Every edit can be undone (Ctrl+Z / Ctrl+Y). Changing the model flags any displayed results as
+outdated and shows a banner with a **Recompute** button; display-only changes (colours, labels,
+notes) do not. New, Open, Import DXF and window close ask before discarding unsaved changes.
 
 ---
 
-## The Modeler window
+## The Modeler workspace
 
 - **Menus:** File, Edit, View, Analysis, Boundaries, Loading, Support, Surfaces, Properties,
   Tools, Help.
@@ -200,17 +219,19 @@ asks for a new computation; display-only changes (colours, labels, notes) do not
   Hovering a region with the Select tool shows the material name and strength
   parameters; the context menu offers *Edit This Material*.
 - **Interpret left dock:** *Document Viewer* (materials, boundaries, supports, facings,
-  loads, notes, methods — click an item to select it in the drawing) and the same
+  loads, notes, methods — click an item to highlight it in the drawing in amber) and the same
   Display Options used while reviewing results.
 - **Dialogs:** Project Settings (General, Methods, Groundwater, Seismic, Advanced), Project
   Summary, Define Material Properties, Surface Options, Define Support Properties, Define
   Facing Types, coordinate table, grid settings, display options.
 - **Material labels** on the regions: none, name, or name + strength parameters and unit
   weights.
-- **Notes:** text, line, arrow, rectangle and ellipse annotations, also on the results.
-- **View → Dark mode** switches the theme (remembered).
-- On first start the Modeler and Interpret windows open at the size of the detected screen;
-  dialogs scale with the screen resolution. **F11** toggles full screen.
+- **Notes:** text, line, arrow, rectangle and ellipse annotations from the Notes tools,
+  also on the results in the Interpret workspace. Select with Select, drag to move, double-click
+  a text note to edit its text and press Delete to remove it.
+- **View → Dark mode** switches the theme (remembered between sessions).
+- The Modeler and Interpret workspaces share one application window; the mode switch is in the
+  top toolbar. **F11** toggles full screen.
 
 ### CAD drawing area
 
@@ -222,11 +243,11 @@ asks for a new computation; display-only changes (colours, labels, notes) do not
 - Coordinate box in the status bar: `x,y` · `@dx,dy` · `@length<angle` · `c` close ·
   `u` undo point · empty Enter finish.
 - Editing: drag vertices, add/delete vertices, double-click for the coordinate table or the
-  properties of loads, supports, facings and notes, Delete, right-click context menu.
+  properties of loads, supports and facings, right-click context menu.
 
 ---
 
-## The Interpret window
+## The Interpret workspace
 
 - **Method selector** (e.g. "Spencer FS: 0.984") and **Global Minimum** button.
 - **Slip-centre FS contour map** (circular searches): every admissible circle evaluated by
@@ -240,10 +261,10 @@ asks for a new computation; display-only changes (colours, labels, notes) do not
   method is highlighted and the global minimum shown in green.
 - **Slice Data** query (click a slice), **Information Viewer** (complete text report — save
   or copy), image export.
-- **Notes and shapes** on the results with their own undo/redo; they are picked by shape
-  (on a line or arrow, inside a rectangle or ellipse), show grips and a selection frame,
-  can be moved by dragging, edited by double-click and deleted from the context menu. They
-  are saved in the project file and appear in the report.
+- **Notes and shapes**: text, line, arrow, rectangle and ellipse annotations can be created
+  with the Notes tools in Modeler or Interpret, selected by shape (highlighted in amber),
+  dragged to move, edited by double-clicking a text note and deleted with Delete. They are
+  saved in the project file and appear in the report.
 
 ---
 
@@ -320,7 +341,9 @@ c and φ.
   distributed loads do not create excess pressure, and dissipation with time is not
   modelled (lower B-bar by hand for a later stage).
 - **Pseudo-static seismic loading:** horizontal force kh·W in the failure direction at the
-  slice centroid; kv positive upward gives a vertical load (1 − kv)·W.
+  slice centroid; kv positive upward gives a vertical load (1 − kv)·W. When both vertical
+  directions are analysed, a direction that yields no admissible surface is reported as a
+  non-fatal warning and the valid direction still provides the method result.
 - **Tension crack:** a crack line is drawn (or created from a depth, with the Rankine
   z_c = 2c / (γ√Ka) as a suggestion). A slip surface crossing the line on the crest side is
   cut there and a vertical crack face rises to the ground. The crack can be dry, full or
@@ -385,15 +408,14 @@ surface against sliding (passive by default).
 - **Slope limits:** left and right ranges for the exit and entry points, drawn on the
   ground; optional minimum sliding-mass depth.
 - The **computing dialog** reports the method (i/n), the current stage, generation,
-  surfaces evaluated / valid / rejected, lowest and last FS, slices, elapsed and estimated
-  remaining time, with a time-stamped log. The computation runs in the background and can be
-  cancelled at any time.
+  surfaces evaluated / valid / rejected, lowest and last FS and elapsed / estimated remaining
+  time. The computation runs in the background and can be cancelled at any time.
 
 ---
 
 ## PDF report
 
-*File → PDF Report* (Ctrl+P) in either window creates a report with:
+*File → PDF Report* (Ctrl+P) in either workspace creates a report with:
 
 - cover with project data and a **critical FS card** assessed against a target FS
   (Adequate / Marginal / Inadequate);
@@ -415,7 +437,7 @@ The sections can be switched on or off; author, checker and company are remember
 
 Projects are saved as `.slp.json`, a readable JSON format. A project stores the geometry, materials,
 groundwater, loads, supports, facings, search settings, display options and the notes of
-both windows.
+both workspaces.
 
 ### DXF
 
@@ -517,11 +539,11 @@ mobilised support forces.
 | F3 / F7 / F8 / F9 | OSNAP / GRID / ORTHO / SNAP |
 | F10 | Information Viewer (Interpret) |
 | F11 | full screen on / off |
-| Ctrl+Z / Ctrl+Y | undo / redo |
+| Ctrl+Z / Ctrl+Y / Ctrl+S | undo / redo / save |
 | Ctrl+P | PDF report |
 | Enter, `c`, Backspace, Esc | finish, close, undo last point, cancel (drawing) |
-| Double-click | coordinate table or properties of the picked object |
-| Delete | delete the selection |
+| Delete | delete the selected note |
+| Double-click | coordinate table, object properties or text-note editor |
 
 ---
 
@@ -536,9 +558,10 @@ cargo fmt --all
 ```
 
 The GUI tests (`crates/ss2d-ui/tests/ui_kittest.rs`) run headless with `egui_kittest`.
-The optimizer and PDF tests take the longest. GitHub Actions runs `cargo check` and
-`cargo test` for the whole workspace on Ubuntu and Windows; pushing a `v*.*.*` tag builds
-the release executables for Windows and Linux and attaches them to the GitHub release.
+The optimizer and PDF tests take the longest. GitHub Actions runs `cargo check`, `cargo fmt
+--check`, `cargo clippy -- -D warnings` and `cargo test` for the whole workspace on Ubuntu and
+Windows; pushing a `v*.*.*` tag builds the release executables for Windows and Linux and attaches
+them to the GitHub release.
 
 ---
 
@@ -556,11 +579,14 @@ crates/
                        multi-method analysis runner
   ss2d-exchange/       DXF import / export, Rhai scripting
   ss2d-report/         PDF report, figures and embedded fonts (Source Sans 3, SIL OFL)
+  ss2d-batch/          headless batch analysis + PDF export (no GUI dependencies)
   ss2d-ui/             desktop application (eframe / egui): Modeler, Interpret, CAD canvas, dialogs,
                        command line (binary `slipsurface2d`)
+  ss2d-cli/            console binary `slipsurface2d-cli` (clap + ss2d-batch only)
 examples/              ACADS example projects
 docs/                  DXF layer template
 tests/data/            shared test data
+release/               local release packaging scripts and staged artifacts
 ```
 
 ---
@@ -592,6 +618,6 @@ The program is distributed in the hope that it will be useful, but **without any
 without even the implied warranty of merchantability or fitness for a particular purpose.
 
 The executable is built from third-party Rust crates (among them egui / eframe, geo, rhai,
-dxf, printpdf, tiny-skia and ed25519-dalek), mostly under the MIT and/or Apache-2.0 licenses;
+dxf, pdf-writer, tiny-skia and resvg), mostly under the MIT and/or Apache-2.0 licenses;
 the complete list with versions is in `Cargo.lock`. The PDF report embeds the Source Sans 3
 font (SIL Open Font License 1.1).

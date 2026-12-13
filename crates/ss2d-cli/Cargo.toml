@@ -1,0 +1,17 @@
+[package]
+name = "ss2d-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Console batch analysis executable for SlipSurface2D (no GUI dependencies)"
+
+[[bin]]
+name = "slipsurface2d-cli"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+ss2d-batch.workspace = true
+ss2d-core.workspace = true

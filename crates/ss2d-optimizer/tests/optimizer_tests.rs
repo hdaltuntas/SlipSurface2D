@@ -1,9 +1,12 @@
+use indexmap::IndexMap;
 use ss2d_core::{
     examples::{acads_1a_project, acads_2b_project, acads_3a_project},
     LemMethod, NoncircularShape, SearchEffort, SurfaceType,
 };
+use ss2d_geometry::SlopeGeometry;
 use ss2d_optimizer::{
-    contour_grid::legend_labels, report_text, run_analysis, FsContourGrid, OptimizerError,
+    contour_grid::legend_labels, method_notes, report_text, run_analysis, AnalysisResults,
+    FsContourGrid, OptimizerError,
 };
 
 #[test]
@@ -82,5 +85,32 @@ fn acads_3a_noncircular_polyline_weak_seam_search() {
         spencer.fos > 1.15 && spencer.fos < 1.45,
         "ACADS 3(a) non-circular Spencer FS = {}, expected ~1.26-1.35",
         spencer.fos
+    );
+}
+
+#[test]
+fn seismic_direction_warnings_appear_in_method_notes() {
+    let p = acads_1a_project();
+    let geometry = SlopeGeometry::from_project(&p).expect("geometry");
+    let mut warnings: IndexMap<LemMethod, String> = IndexMap::new();
+    warnings.insert(
+        LemMethod::Spencer,
+        "kv = -0.1: no admissible surface".to_string(),
+    );
+    let results = AnalysisResults {
+        project: p,
+        geometry,
+        results: Default::default(),
+        errors: Default::default(),
+        warnings,
+        elapsed_secs: 0.0,
+        finished_at: String::new(),
+    };
+    let notes = method_notes(&results);
+    assert!(
+        notes
+            .iter()
+            .any(|note| { note.contains("Spencer") && note.contains("seismic direction") }),
+        "missing seismic warning: {notes:?}"
     );
 }

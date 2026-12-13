@@ -310,7 +310,7 @@ fn integrate_columns(
                 continue;
             }
             y_hits.sort_by(|a, b| a.total_cmp(b));
-            for pair in y_hits.chunks_exact(2) {
+            for pair in y_hits.as_chunks::<2>().0 {
                 let y_lo = pair[0];
                 let y_hi = pair[1];
                 if !y_lo.is_finite() || !y_hi.is_finite() {

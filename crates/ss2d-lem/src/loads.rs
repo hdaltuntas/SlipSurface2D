@@ -557,6 +557,7 @@ fn reinforcement_pore_pressure(
 
 /// Pullout resistance [kN/m] of the geosynthetic segment `p0 -> p1` (both faces)
 ///.
+#[allow(clippy::too_many_arguments)]
 pub fn geosynthetic_pullout(
     st: &SupportType,
     geom: &SlopeGeometry,
