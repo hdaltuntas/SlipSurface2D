@@ -1,3 +1,14 @@
+# SlipSurface2D 0.1.1
+
+- The console executable `slipsurface2d-cli` is now a separate, lightweight program that does
+  not include the desktop GUI libraries; batch analysis lives in its own library crate.
+- The light / dark theme choice is remembered between sessions; F11 toggles full screen.
+- Notes and shapes on the drawing can be created, selected, moved and deleted, and text notes
+  edited.
+- Release packaging scripts (`release/build.ps1`, `release/build.sh`) build both executables
+  and write SHA-256 checksums.
+- Smaller build: unused dependencies removed.
+
 # SlipSurface2D 0.1.0
 
 First release of **SlipSurface2D**, a 2D limit equilibrium slope stability program.

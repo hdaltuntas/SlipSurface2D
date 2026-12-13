@@ -3973,7 +3973,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-batch"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ss2d-core",
  "ss2d-optimizer",
@@ -3982,7 +3982,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "ss2d-batch",
@@ -3991,7 +3991,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "float-cmp",
@@ -4004,7 +4004,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-exchange"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dxf",
  "float-cmp",
@@ -4019,7 +4019,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-geometry"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "earcutr",
  "float-cmp",
@@ -4034,7 +4034,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-lem"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "float-cmp",
  "geo",
@@ -4050,7 +4050,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-materials"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "float-cmp",
  "indexmap",
@@ -4063,7 +4063,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-optimizer"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "float-cmp",
@@ -4083,7 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-report"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ab_glyph",
  "chrono",
@@ -4108,7 +4108,7 @@ dependencies = [
 
 [[package]]
 name = "ss2d-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "directories",

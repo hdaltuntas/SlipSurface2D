@@ -1,8 +1,8 @@
 # SlipSurface2D
 
-**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 0.1.0**
+**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 0.1.1**
 
-[0.1.0 release notes](RELEASE_NOTES.md) — first release SlipSurface2D written in Rust.
+[Release notes](RELEASE_NOTES.md) — SlipSurface2D, written in Rust.
 
 SlipSurface2D is an open-source program for checking the stability of soil and rock
 slopes, cuts and embankments with the limit equilibrium method (LEM). You draw the slope
@@ -21,7 +21,7 @@ Windows, Linux and macOS as a single executable, `slipsurface2d`; the published 
 binaries cover Windows and Linux. GitHub Actions checks and tests the whole Cargo workspace on
 Ubuntu and Windows.
 
-> **Status.** SlipSurface2D 0.1.0 is the first release. The calculation engine, project
+> **Status.** SlipSurface2D 0.1.1 is an early release. The calculation engine, project
 > files, DXF exchange, scripting and PDF report are complete; the desktop GUI is still being
 > completed. Drawing notes/shapes can be created, selected, moved, deleted and text notes edited;
 > some other visual tools described below are still being completed.
