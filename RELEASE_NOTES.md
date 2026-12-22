@@ -1,3 +1,18 @@
+# Unreleased
+
+- **Switching a material back from an undrained model** turns *Use water table* on again. It
+  stayed off, so the pore pressure was zero and the FS too high. Check the box on materials
+  that were switched this way.
+- Looking at a dialog no longer moves a value that is outside its input range into the range.
+- Typed coordinates add points to the line being drawn; Enter discarded it before.
+- A new model no longer keeps the previous project title in the PDF report dialog, and a
+  running analysis of the previous model is cancelled.
+- The *Interslice E & X* chart shows its lines, and candidate surfaces are drawn over their own
+  extent instead of that of the critical surface.
+- A user surface can be drawn from right to left.
+- DXF export writes only the user surface in use, so that the file can be imported again.
+- The text report lists the project settings, loads, supports, patterns and facings.
+
 # SlipSurface2D 0.1.2
 
 - **Corps of Engineers #1 / #2 and Lowe-Karafiath with a water table:** the interslice

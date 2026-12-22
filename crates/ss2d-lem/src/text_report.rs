@@ -216,6 +216,9 @@ pub fn format_project_header_and_inputs(
                 t.application.key()
             ));
         }
+    }
+
+    if !project.supports.is_empty() {
         lines.extend([String::new(), "Supports".to_string(), "-".repeat(60)]);
         for (i, sp) in project.supports.iter().enumerate() {
             lines.push(format!(
@@ -230,16 +233,53 @@ pub fn format_project_header_and_inputs(
         }
     }
 
-    lines
-}
+    if !project.support_patterns.is_empty() {
+        lines.extend([
+            String::new(),
+            "Support patterns".to_string(),
+            "-".repeat(60),
+        ]);
+        for (i, pt) in project.support_patterns.iter().enumerate() {
+            lines.push(format!(
+                "{:2}. {:<16} ({:.2}, {:.2}) – ({:.2}, {:.2})  spacing {} m  length {} m  angle {}°  offset {} m",
+                i + 1,
+                pt.support_type,
+                pt.p1.x,
+                pt.p1.y,
+                pt.p2.x,
+                pt.p2.y,
+                fmt_g(pt.spacing),
+                fmt_g(pt.length),
+                fmt_g(pt.angle),
+                fmt_g(pt.offset)
+            ));
+        }
+    }
 
-/// Format theproject header only (convenience wrapper).
-pub fn format_project_header(project: &Project) -> String {
-    format!(
-        "SlipSurface2D — Analysis Report\n{}\nProject      : {}\n",
-        "=".repeat(60),
-        project.summary.title
-    )
+    if !project.facings.is_empty() {
+        lines.extend([String::new(), "Facings".to_string(), "-".repeat(60)]);
+        for (i, f) in project.facings.iter().enumerate() {
+            let mut line = format!(
+                "{:2}. {:<16} x = {:.2} – {:.2}",
+                i + 1,
+                f.facing_type,
+                f.x1,
+                f.x2
+            );
+            if let Some(ft) = project.facing_type(&f.facing_type) {
+                line.push_str(&format!(
+                    "  t = {} m  mesh {}  capacity {} kN/m  {}",
+                    fmt_g(ft.thickness),
+                    ft.mesh,
+                    fmt_g(ft.capacity()),
+                    ft.application.key()
+                ));
+            }
+            lines.push(line);
+        }
+    }
+
+    lines
 }
 
 /// Surface geometry summary string used in the plain-text Results table.
@@ -250,5 +290,40 @@ pub fn surface_geometry_summary(surface: &SlipSurfaceDef) -> String {
         }
         SlipSurfaceDef::Polyline { .. } => "PolylineSurface".to_string(),
         SlipSurfaceDef::Spline { .. } => "SplineSurface".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ss2d_core::{FacingPlacement, FacingType, Point2, SupportPattern};
+
+    #[test]
+    fn support_patterns_and_facings_are_listed() {
+        let mut project = ss2d_core::acads_1a_project();
+        project.support_patterns.push(SupportPattern {
+            p1: Point2::new(30.0, 25.0),
+            p2: Point2::new(50.0, 35.0),
+            support_type: "Nail".to_string(),
+            spacing: 2.0,
+            length: 9.0,
+            offset: 0.0,
+            angle: 15.0,
+            extra: Default::default(),
+        });
+        project.facing_types.push(FacingType::default());
+        project.facings.push(FacingPlacement {
+            x1: 30.0,
+            x2: 50.0,
+            facing_type: FacingType::default().name,
+            points: None,
+            extra: Default::default(),
+        });
+
+        let text = format_project_header_and_inputs(&project, "now", 0.0, &[]).join("\n");
+        assert!(text.contains("Support patterns"), "{text}");
+        assert!(text.contains("Nail"), "{text}");
+        assert!(text.contains("Facings"), "{text}");
+        assert!(text.contains("mesh Q188"), "{text}");
     }
 }

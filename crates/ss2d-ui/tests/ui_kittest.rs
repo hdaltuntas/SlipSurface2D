@@ -305,6 +305,78 @@ fn drawing_a_support_needs_a_support_type_and_uses_the_active_one() {
     assert_eq!(supports[0].support_type, "Nail B");
 }
 
+/// Each Enter in the coordinate box adds one point; an empty one finishes the line. A user
+/// surface drawn from right to left is stored left to right.
+#[test]
+fn typed_coordinates_draw_a_line_and_an_empty_enter_finishes_it() {
+    let mut app = SlipSurfaceApp::default();
+    app.cad.tool = ss2d_ui::cad::CadTool::DrawUserSurface;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                ss2d_ui::modeler::show_modeler(
+                    ui,
+                    &mut app.doc,
+                    &mut app.cad,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    harness.run_steps(2);
+    for typed in ["30,10", "10,0"] {
+        harness.state_mut().cad.coord_input = typed.to_string();
+        harness.run_steps(2);
+        harness
+            .get_by(move |n| {
+                n.role() == egui::accesskit::Role::TextInput && n.value().as_deref() == Some(typed)
+            })
+            .focus();
+        harness.run_steps(2);
+        harness.key_press(egui::Key::Enter);
+        harness.run_steps(2);
+    }
+    assert_eq!(harness.state().cad.draft_pts.len(), 2);
+
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(2);
+    assert_eq!(
+        harness.state().doc.project.surfaces.user_surface,
+        Some(vec![Point2::new(10.0, 0.0), Point2::new(30.0, 10.0)])
+    );
+}
+
+/// A value outside the range of its input field, for example from a file, stays as it is until
+/// the user edits it.
+#[test]
+fn looking_at_the_settings_does_not_change_the_project() {
+    let mut app = SlipSurfaceApp::default();
+    app.doc.project.methods.n_slices = 3;
+    app.dialogs.project_settings_open = true;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                app.dialogs.show_all(
+                    ui.ctx(),
+                    &mut app.doc,
+                    None,
+                    &app.worker,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    harness.run_steps(3);
+    harness.get_by_label("Methods").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().doc.project.methods.n_slices, 3);
+    assert!(!harness.state().doc.is_dirty());
+}
+
 #[test]
 fn looking_at_the_coordinate_table_does_not_change_the_project() {
     let mut app = SlipSurfaceApp::default();

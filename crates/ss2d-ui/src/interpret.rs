@@ -301,24 +301,13 @@ pub fn show_interpret(
                                 }
                             }
                             SlicePlotKind::IntersliceForces => {
-                                if sr.lem.interslice_e.len() == sr.slices.xr.len() {
-                                    let pts_e: PlotPoints = sr
-                                        .slices
-                                        .xr
-                                        .iter()
-                                        .zip(sr.lem.interslice_e.iter())
-                                        .map(|(&x, &y)| [x, y])
-                                        .collect();
+                                let (xl, xr) = (&sr.slices.xl, &sr.slices.xr);
+                                if let Some(e) = at_boundaries(xl, xr, &sr.lem.interslice_e) {
+                                    let pts_e: PlotPoints = e.into_iter().collect();
                                     plot_ui.line(Line::new("Normal E [kN/m]", pts_e));
                                 }
-                                if sr.lem.interslice_x.len() == sr.slices.xr.len() {
-                                    let pts_x: PlotPoints = sr
-                                        .slices
-                                        .xr
-                                        .iter()
-                                        .zip(sr.lem.interslice_x.iter())
-                                        .map(|(&x, &y)| [x, y])
-                                        .collect();
+                                if let Some(x) = at_boundaries(xl, xr, &sr.lem.interslice_x) {
+                                    let pts_x: PlotPoints = x.into_iter().collect();
                                     plot_ui.line(Line::new("Shear X [kN/m]", pts_x));
                                 }
                             }
@@ -389,6 +378,22 @@ pub fn show_interpret(
             }
         }
     });
+}
+
+/// Plot points of values given at the slice boundaries: `n + 1` of them for `n` slices. `None`
+/// for methods without interslice forces.
+fn at_boundaries(xl: &[f64], xr: &[f64], values: &[f64]) -> Option<Vec<[f64; 2]>> {
+    let first = *xl.first()?;
+    if values.len() != xr.len() + 1 {
+        return None;
+    }
+    Some(
+        std::iter::once(first)
+            .chain(xr.iter().copied())
+            .zip(values)
+            .map(|(x, &y)| [x, y])
+            .collect(),
+    )
 }
 
 fn doc_row(
@@ -537,5 +542,20 @@ fn annotation_label(index: usize, annotation: &ss2d_core::Annotation) -> String 
         format!("Note {} ({:?})", index + 1, annotation.kind)
     } else {
         format!("Note {}: {text}", index + 1)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn interslice_values_are_plotted_at_the_slice_boundaries() {
+        let (xl, xr) = ([0.0, 1.0], [1.0, 3.0]);
+        assert_eq!(
+            at_boundaries(&xl, &xr, &[0.0, 5.0, 0.0]),
+            Some(vec![[0.0, 0.0], [1.0, 5.0], [3.0, 0.0]])
+        );
+        assert_eq!(at_boundaries(&xl, &xr, &[]), None);
     }
 }

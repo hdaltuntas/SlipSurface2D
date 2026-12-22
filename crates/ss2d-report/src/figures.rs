@@ -1705,11 +1705,11 @@ fn draw_candidate_surfaces(
         return;
     }
     let clip = ViewTransform::plot_clip_mask();
-    let candidates: Vec<&(f64, SlipSurfaceDef)> = res
+    let candidates: Vec<_> = res
         .top
         .iter()
         .skip(1)
-        .filter(|(f, _)| f.is_finite() && *f > 0.0)
+        .filter(|(f, ..)| f.is_finite() && *f > 0.0)
         .take(25)
         .collect();
     if candidates.is_empty() {
@@ -1719,10 +1719,10 @@ fn draw_candidate_surfaces(
     let f_lo = res.fos;
     let f_hi = candidates
         .last()
-        .map_or(f_lo + 0.5, |(f, _)| f.max(f_lo + 1e-3));
+        .map_or(f_lo + 0.5, |(f, ..)| f.max(f_lo + 1e-3));
 
     // Paint higher-FS candidates first so lower-FS surfaces sit on top.
-    for &(fos, ref surf) in candidates.iter().rev() {
+    for &(fos, ref surf, _) in candidates.iter().rev() {
         let t = ((fos - f_lo) / (f_hi - f_lo).max(1e-6)).clamp(0.0, 1.0);
         let col = candidate_ramp_color(t);
         let pts = clip_surface_below_ground(surf, geometry);

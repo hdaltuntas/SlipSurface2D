@@ -117,17 +117,8 @@ pub fn export_dxf(project: &Project, path: impl AsRef<Path>) -> Result<()> {
         );
     }
 
-    // 6. User slip surface / fixed circle (SS_SURFACE, ACI 4)
-    if let Some(us) = &project.surfaces.user_surface {
-        add_lwpolyline(
-            &mut drawing,
-            &mut registered_layers,
-            "SS_SURFACE",
-            4,
-            us,
-            false,
-        );
-    }
+    // 6. User slip surface (SS_SURFACE, ACI 4). Only one, as import accepts a single entity:
+    // the fixed circle if there is one, as in the analysis, otherwise the polyline.
     if let Some(circle) = &project.surfaces.user_circle {
         add_circle(
             &mut drawing,
@@ -136,6 +127,15 @@ pub fn export_dxf(project: &Project, path: impl AsRef<Path>) -> Result<()> {
             4,
             Point2::new(circle.xc, circle.yc),
             circle.r,
+        );
+    } else if let Some(us) = &project.surfaces.user_surface {
+        add_lwpolyline(
+            &mut drawing,
+            &mut registered_layers,
+            "SS_SURFACE",
+            4,
+            us,
+            false,
         );
     }
 

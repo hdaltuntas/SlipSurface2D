@@ -33,6 +33,14 @@ fn acads_1a_circular_search_matches_referee_and_builds_contour_grid() {
         spencer.fos
     );
     assert!(!bishop.top.is_empty());
+    // Each candidate carries the extent it was solved on: both ends lie on the ground
+    for (_, def, (x_exit, x_entry)) in &bishop.top {
+        let surf = ss2d_geometry::from_def(def).expect("candidate surface");
+        for x in [*x_exit, *x_entry] {
+            let gap = surf.y(x) - res.geometry.ground_y(x);
+            assert!(gap.abs() < 1e-3, "end at x = {x} is {gap} off the ground");
+        }
+    }
     assert!(bishop.centres.len() >= 20);
 
     // Slip-centre FS contour grid + RGBA + marching squares
@@ -50,6 +58,7 @@ fn acads_1a_circular_search_matches_referee_and_builds_contour_grid() {
     assert!(txt.contains("Bishop simplified"));
     assert!(txt.contains("Spencer"));
     assert!(txt.contains("Global minimum:"));
+    assert!(txt.contains("Project settings"), "inputs are listed: {txt}");
 }
 
 #[test]

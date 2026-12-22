@@ -23,8 +23,8 @@ Ubuntu and Windows.
 
 > **Status.** SlipSurface2D 0.1.2 is an early release. The calculation engine, project
 > files, DXF exchange, scripting and PDF report are complete; the desktop GUI is still being
-> completed. Drawing notes/shapes can be created, selected, moved, deleted and text notes edited;
-> some other visual tools described below are still being completed.
+> completed. This page describes what the GUI does today; what it does not do yet is listed in the
+> [Roadmap](#roadmap).
 
 > **Engineering disclaimer.** SlipSurface2D is provided without any warranty. Results
 > depend entirely on the input geometry, strength parameters, groundwater and loads.
@@ -38,8 +38,8 @@ Ubuntu and Windows.
 - [Highlights](#highlights)
 - [Installation and start-up](#installation-and-start-up)
 - [A typical workflow](#a-typical-workflow)
-- [The Modeler window](#the-modeler-window)
-- [The Interpret window](#the-interpret-window)
+- [The Modeler workspace](#the-modeler-workspace)
+- [The Interpret workspace](#the-interpret-workspace)
 - [Calculation engine](#calculation-engine)
 - [Material models](#material-models)
 - [Groundwater, seismic loads and tension cracks](#groundwater-seismic-loads-and-tension-cracks)
@@ -75,9 +75,8 @@ Ubuntu and Windows.
   **anchor / pile patterns**; **shotcrete + wire-mesh facing**.
 - **CAD-style drawing** with rulers, adaptive grid, SNAP / GRID / ORTHO / OSNAP, typed
   coordinates (`x,y`, `@dx,dy`, `@length<angle`) and 100-step undo/redo.
-- **Results**: slip-centre FS contour map with a banded legend, critical surface, lowest
-  25 surfaces, FS legend for all methods, slice query, text report and notes/shapes on the
-  drawing.
+- **Results**: slip-centre FS contour map, critical surface, lowest candidate surfaces, FS of
+  every method, slice query and charts, text report and notes/shapes on the drawing.
 - **Detailed computing dialog** showing method, search stage, generation, surfaces
   evaluated / valid / rejected, best FS, elapsed and estimated remaining time.
 - **Professional PDF report** with cover, contents, summary, tables, figures and appendices.
@@ -177,21 +176,19 @@ New versions are published as GitHub releases; download the new executable to up
 
 ## A typical workflow
 
-The workflow bar at the top of the Modeler follows the steps of a slope model; each step
-shows its own toolbar.
+A slope model is built in these steps.
 
 1. **Geometry** — draw the external boundary (closed polygon) by clicking or typing
    coordinates, then material boundaries, the water table and, if needed, a tension crack
    line. Regions are created automatically from the boundaries.
-2. **Properties** — define materials (*Properties → Define Material Properties*) and click
-   inside the regions to assign them. Define shotcrete facing types and assign them to the
-   slope face.
-3. **Loading** — add distributed and line loads; set seismic coefficients in *Project
-   Settings → Seismic*.
-4. **Support** — define support types and draw single supports, click on the slope face to
-   place bolts at a fixed inclination, or create bolt patterns.
-5. **Surfaces** — choose circular, non-circular or a drawn user surface, the search effort
-   and optional slope limits (entry/exit ranges).
+2. **Properties** — define materials (*Analysis → Define Materials*) and click inside the
+   regions with *Assign Material* to assign them.
+3. **Loading** — add distributed loads (*Analysis → Loads & Supports*); set seismic
+   coefficients in *Project Settings → Seismic*.
+4. **Support** — add a support type, then draw each support with the *Support* tool (head,
+   then end).
+5. **Surfaces** — choose circular, non-circular or a drawn user surface and the search
+   effort.
 6. **Compute (F5)** — the computing dialog shows the progress; when finished, the results
    open in the **Interpret** workspace.
 7. **Interpret** — review the critical surfaces of all methods, query slices and
@@ -206,63 +203,48 @@ notes) do not. New, Open, Import DXF and window close ask before discarding unsa
 
 ## The Modeler workspace
 
-- **Menus:** File, Edit, View, Analysis, Boundaries, Loading, Support, Surfaces, Properties,
-  Tools, Help.
-- **Workflow bar:** Geometry › Support › Loading › Properties › Surfaces, with
-  keyboard-accessible tabs and Compute / Interpret always available above the drawing.
-  The current step's tools scroll horizontally on narrow screens, including material
-  selectors and support length / angle inputs.
-- **Icon column (left):** new / open / save, undo / redo, project settings, summary,
-  materials, compute, interpret, PDF report, zoom and pan, select, measure, export and the
-  note tools, grouped from top to bottom. Scroll the column to reach every tool on
-  short screens; keyboard focus also brings the selected tool into view.
-- **View menu:** theme, zoom, grid settings, material labels, and *Display
-  Options* (colours, line width, grid, ruler, material fill, legend, slope limits).
-  Hovering a region with the Select tool shows the material name and strength
-  parameters; the context menu offers *Edit This Material*.
-- **Interpret left dock:** *Document Viewer* (materials, boundaries, supports, facings,
-  loads, notes, methods — click an item to highlight it in the drawing in amber) and the same
-  Display Options used while reviewing results.
-- **Dialogs:** Project Settings (General, Methods, Groundwater, Seismic, Advanced), Project
-  Summary, Define Material Properties, Surface Options, Define Support Properties, Define
-  Facing Types, coordinate table, grid settings, display options.
-- **Material labels** on the regions: none, name, or name + strength parameters and unit
-  weights.
-- **Notes:** text, line, arrow, rectangle and ellipse annotations from the Notes tools,
+- **Menus:** File, Edit, Analysis, Tools. The toolbar below them has the workspace switch,
+  the dialogs, *Compute*, *Info Viewer* and *PDF Report*.
+- **Tool rail (left):** Select, Pan, the drawing tools (External, Material Boundary, Water
+  Table, Tension Crack, User Surface, Support), Assign Material, Measure, the note tools,
+  Zoom Extents and the snap switches.
+- **Model inspector (right):** model counts, the materials (click one to assign it) and the
+  validation and geometry warnings.
+- **Dialogs:** Project Settings (General, Methods, Groundwater, Seismic, Advanced), Define
+  Materials, Surface Options, Loads & Supports and the coordinate table.
+- **Notes:** text, line, arrow, rectangle and ellipse annotations from the note tools,
   also on the results in the Interpret workspace. Select with Select, drag to move, double-click
   a text note to edit its text and press Delete to remove it.
-- **View → Dark mode** switches the theme (remembered between sessions).
+- **Tools → Switch to Dark / Light Theme** (remembered between sessions).
 - The Modeler and Interpret workspaces share one application window; the mode switch is in the
   top toolbar. **F11** toggles full screen.
 
 ### CAD drawing area
 
-- Rulers, adaptive grid, crosshair cursor, material and FS legends.
-- Wheel = zoom at the cursor, middle button = pan, middle double-click / F2 = zoom all,
-  zoom window and pan tools.
-- **SNAP** (F9, to the grid), **GRID** (F7), **ORTHO** (F8), **OSNAP** (F3: endpoint,
-  midpoint, intersection, nearest).
-- Coordinate box in the status bar: `x,y` · `@dx,dy` · `@length<angle` · `c` close ·
-  `u` undo point · empty Enter finish.
-- Editing: drag vertices, add/delete vertices, double-click for the coordinate table or the
-  properties of loads, supports and facings, right-click context menu.
+- Rulers and adaptive grid.
+- Wheel = zoom at the cursor, middle button or the Pan tool = pan, F2 = zoom all.
+- **SNAP** (F9, to the grid), **GRID** (F7), **ORTHO** (F8), **OSNAP** (F3: vertices of the
+  boundaries, water table, tension crack and the line being drawn).
+- Coordinate box below the drawing: `x,y` · `@dx,dy` · `@length<angle`; Enter adds the
+  point. Enter with an empty box or a right-click finishes the line, Esc cancels it.
+- Vertices of the external boundary, water table, tension crack and user surface are edited in
+  the coordinate table (*Edit → Coordinate Table*).
 
 ---
 
 ## The Interpret workspace
 
-- **Method selector** (e.g. "Spencer FS: 0.984") and **Global Minimum** button.
+- **Method list** with the FS of every method, and the governing method and FS above it.
 - **Slip-centre FS contour map** (circular searches): every admissible circle evaluated by
   the search contributes its centre; each grid cell shows the lowest FS of the circles
-  centred there, smoothed into continuous bands with contour lines and a banded **FS
-  legend** (0 … ≈6.4·FSmin). The critical centre carries an `FS = …` label, with dashed
-  lines to the exit and entry points and the critical surface as a dashed line.
-- Optional: slices and sliding-mass fill, the lowest 25 surfaces coloured by FS, spline
-  control points — all switchable in *Display Options*.
-- **FS legend** (bottom right) with the factor of safety of every method; the current
-  method is highlighted and the global minimum shown in green.
-- **Slice Data** query (click a slice), **Information Viewer** (complete text report — save
-  or copy), image export.
+  centred there, smoothed into continuous bands with contour lines (0 … ≈6.4·FSmin). The
+  critical centre carries an `FS = …` label, with lines to the exit and entry points.
+- **Display overlays:** contour map, slices, the lowest candidate surfaces, centre and radius
+  lines, supports.
+- **Document Viewer:** boundaries, materials, loads, supports, facings and notes — click an
+  item to highlight it in the drawing in amber.
+- **Slice Inspector** (click a slice) and slice distribution charts.
+- **Information Viewer** (complete text report, copy to the clipboard).
 - **Notes and shapes**: text, line, arrow, rectangle and ellipse annotations can be created
   with the Notes tools in Modeler or Interpret, selected by shape (highlighted in amber),
   dragged to move, edited by double-clicking a text note and deleted with Delete. They are
@@ -315,7 +297,7 @@ notes) do not. New, Open, Import DXF and window close ask before discarding unsa
 
 ## Material models
 
-Choose the model in *Define Material Properties → Strength*. Every material has a unit
+Choose the model in *Define Materials → Strength model*. Every material has a unit
 weight, an optional saturated unit weight, a colour and water parameters (whether the water
 table acts on it and the piezometric factor Hu).
 
@@ -347,8 +329,8 @@ c and φ.
   it would be counted twice and the FS would be too high.
 - **Ru coefficient:** u = Ru · σv (total vertical stress at the base).
 - **Excess pore pressure (B-bar):** for fills placed quickly on soft ground. Give the
-  foundation soil a B-bar (Material Properties → Water Parameters) and tick "Weight of
-  This Material Creates Excess Pore Pressure" for the fill. At a slice base in the B-bar
+  foundation soil a B-bar (*Define Materials → Water & Display*) and tick "Excess pore
+  pressure load" for the fill. At a slice base in the B-bar
   soil, Δu = B-bar · (weight per unit area of the overlying ticked materials) is added to
   the pore pressure of every groundwater mode. Only material weight counts: external
   distributed loads do not create excess pressure, and dissipation with time is not
@@ -357,8 +339,7 @@ c and φ.
   slice centroid; kv positive upward gives a vertical load (1 − kv)·W. When both vertical
   directions are analysed, a direction that yields no admissible surface is reported as a
   non-fatal warning and the valid direction still provides the method result.
-- **Tension crack:** a crack line is drawn (or created from a depth, with the Rankine
-  z_c = 2c / (γ√Ka) as a suggestion). A slip surface crossing the line on the crest side is
+- **Tension crack:** a crack line is drawn. A slip surface crossing the line on the crest side is
   cut there and a vertical crack face rises to the ground. The crack can be dry, full or
   partially filled; the water thrust V = ½ γw hw² acts in the failure direction at hw/3.
 
@@ -370,7 +351,9 @@ c and φ.
   varying, acting vertically or normal to the surface.
 - **Line loads** at a surface point with any direction angle.
 
-All loads are included as forces and moments in every method.
+All loads are included as forces and moments in every method. The GUI adds uniform or
+linearly varying vertical loads; line loads and loads normal to the surface come from a
+project file or a script.
 
 ---
 
@@ -393,10 +376,13 @@ coverage. Each support type has:
 - **Direction:** parallel to the support, tangent to the slip surface, or perpendicular to
   the support (piles).
 
-**Single anchors / piles** are placed by clicking on the slope face with a given inclination
-(default 15° below horizontal for anchors, 90° vertical for piles) and length.
+**Single anchors / piles** are drawn with two clicks, the head and the end.
 **Anchor / pile patterns** fill a stretch of the slope face with equally spaced supports of
-the entered length and are edited as one object; each support acts separately.
+a given length and inclination; each support acts separately.
+
+The GUI adds soil nail types and edits the spacing, tensile capacity, bond strength and
+application of a type. Other support kinds and parameters, patterns and facings come from a
+project file or a script.
 
 **Shotcrete + wire-mesh facing:** thickness, unit weight, shear strength τ, mesh (Q106 …
 Q589 or a custom As) and fy. Its weight γ·t is applied as a surface load; where the slip
@@ -418,22 +404,22 @@ surface against sliding (passive by default).
 - **Optimiser:** differential evolution (global) + Nelder-Mead (local); non-circular
   searches are seeded with the critical circle of a quick circular pre-search. Search
   effort: fast / normal / fine.
-- **Slope limits:** left and right ranges for the exit and entry points, drawn on the
-  ground; optional minimum sliding-mass depth. With a tension crack they apply to the point
+- **Slope limits:** left and right ranges for the exit and entry points (project file, script
+  or DXF); optional minimum sliding-mass depth. With a tension crack they apply to the point
   where the uncut surface would meet the ground.
 - **Model base:** surfaces that go below the external boundary are not analysed, and circles
   are not cut off at the base (no composite surfaces). A note in the report says when the
   critical surface touches the base; then deepen the model, or for a rock base also run a
   non-circular search.
 - The **computing dialog** reports the method (i/n), the current stage, generation,
-  surfaces evaluated / valid / rejected, lowest and last FS and elapsed / estimated remaining
+  surfaces evaluated / valid / rejected, lowest FS and elapsed / estimated remaining
   time. The computation runs in the background and can be cancelled at any time.
 
 ---
 
 ## PDF report
 
-*File → PDF Report* (Ctrl+P) in either workspace creates a report with:
+*File → Export PDF Report* (Ctrl+P) in either workspace creates a report with:
 
 - cover with project data and a **critical FS card** assessed against a target FS
   (Adequate / Marginal / Inadequate);
@@ -445,7 +431,8 @@ surface against sliding (passive by default).
 - appendices with slice data and coordinates;
 - page headers and footers, "Page n / N", PDF bookmarks.
 
-The sections can be switched on or off; author, checker and company are remembered.
+The global figure, the per-method figures and the slice appendix can be switched off in the
+export dialog; author, checker and company are remembered.
 
 ---
 
@@ -516,8 +503,8 @@ is opened.
 The bundled examples are the ACADS verification problems. They are available under
 *File → Benchmark Examples (ACADS)*. The same models are in the
 [`examples`](examples) folder as project files and can be opened from the command line,
-for example `slipsurface2d examples/acads_1a.slp.json`. *File → New* starts an empty project
-with one default material (Soil 1, Mohr-Coulomb).
+for example `slipsurface2d examples/acads_1a.slp.json`. *File → New Empty Project* starts a
+model with one default material (Soil 1, Mohr-Coulomb).
 
 | Example | File | Shows |
 |---|---|---|
@@ -553,16 +540,16 @@ mobilised support forces.
 | Key / action | Function |
 |---|---|
 | F5 / F6 | compute / open Interpret |
-| F2, middle double-click | zoom all |
+| F2 | zoom all |
 | Wheel / middle drag | zoom at cursor / pan |
 | F3 / F7 / F8 / F9 | OSNAP / GRID / ORTHO / SNAP |
 | F10 | Information Viewer (Interpret) |
 | F11 | full screen on / off |
 | Ctrl+Z / Ctrl+Y / Ctrl+S | undo / redo / save |
 | Ctrl+P | PDF report |
-| Enter, `c`, Backspace, Esc | finish, close, undo last point, cancel (drawing) |
+| Enter or right-click, Esc | finish, cancel (drawing) |
 | Delete | delete the selected note |
-| Double-click | coordinate table, object properties or text-note editor |
+| Double-click a text note | edit its text |
 
 ---
 
@@ -614,6 +601,17 @@ release/               local release packaging scripts and staged artifacts
 
 Next steps are bringing the desktop GUI to the full feature set, more
 verification benchmarks and release quality.
+
+Not yet in the desktop GUI:
+
+- Editing on the drawing: dragging, adding and deleting vertices, context menus, properties
+  of loads, supports and facings by double-click
+- Drawing: closing or undoing a point from the coordinate box, OSNAP to midpoints,
+  intersections and nearest points, zoom window, crosshair cursor
+- Line loads and normal loads, all support kinds and parameters, support patterns, facings,
+  slope limits, tension crack from a depth
+- Display options, material labels and legends on the drawing, image export, saving the
+  text report from the Information Viewer
 
 Longer-term research features:
 
