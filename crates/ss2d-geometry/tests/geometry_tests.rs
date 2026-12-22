@@ -63,9 +63,9 @@ fn all_bundled_examples_and_test_datasets_build_clean_partitions() {
             .unwrap_or_else(|e| panic!("{label}: build_geometry failed: {e}"));
 
         assert!(
-            geom.warnings.is_empty(),
+            built.warnings.is_empty(),
             "{label}: unexpected dangling warnings: {:?}",
-            geom.warnings
+            built.warnings
         );
         assert!(
             is_strictly_increasing_x(&geom.surface),
@@ -631,4 +631,22 @@ fn slip_extent_accuracy_rejections_borges_tangent_and_crossings() {
     // `brentq` precision sanity check
     let root = brentq(|x| x * x - 2.0, 0.0, 2.0, 1e-14, 4.0 * f64::EPSILON, 100).unwrap();
     assert!((root - std::f64::consts::SQRT_2).abs() < 1e-13);
+}
+
+#[test]
+fn regions_without_an_assignment_are_reported() {
+    let mut p = ss2d_core::examples::acads_1c_project();
+    let complete = SlopeGeometry::from_project(&p).unwrap();
+    assert!(complete.warnings.is_empty(), "{:?}", complete.warnings);
+
+    p.assignments.clear();
+    let geom = SlopeGeometry::from_project(&p).unwrap();
+    let (detailed, _) = SlopeGeometry::from_project_with_details(&p).unwrap();
+    assert_eq!(geom.warnings.len(), geom.regions.len());
+    assert_eq!(geom.warnings, detailed.warnings);
+    assert!(geom.warnings[0].contains(&p.materials[0].name));
+
+    // With one material there is nothing to assign
+    p.materials.truncate(1);
+    assert!(SlopeGeometry::from_project(&p).unwrap().warnings.is_empty());
 }

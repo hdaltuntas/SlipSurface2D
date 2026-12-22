@@ -12,7 +12,8 @@ use ss2d_report::{build_pdf, ReportFigures, ReportOptions};
 
 /// Analyse `project_path`, print the text report to stdout and, if `pdf_path` is given, export
 /// the PDF report. Errors go to stderr. Returns the process exit code: 0 on success, 1 when the
-/// project cannot be loaded, the analysis fails, no method gives a factor of safety (no PDF is
+/// project cannot be loaded, the analysis fails, no method (or not the chosen
+/// governing one) gives a factor of safety (no PDF is
 /// written then) or the PDF export fails.
 pub fn run_batch(project_path: &Path, pdf_path: Option<&Path>) -> i32 {
     let project = match Project::load(project_path) {
@@ -34,7 +35,13 @@ pub fn run_batch(project_path: &Path, pdf_path: Option<&Path>) -> i32 {
         eprintln!("warning: {}: {err}", method.display_name());
     }
     if results.global_minimum().is_none() {
-        eprintln!("error: analysis failed: no method produced a factor of safety");
+        match project.methods.governing {
+            Some(m) => eprintln!(
+                "error: analysis failed: the governing method, {}, gave no factor of safety",
+                m.display_name()
+            ),
+            None => eprintln!("error: analysis failed: no method produced a factor of safety"),
+        }
         return 1;
     }
     if let Some(pdf_path) = pdf_path {

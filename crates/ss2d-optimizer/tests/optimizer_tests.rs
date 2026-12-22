@@ -114,3 +114,36 @@ fn seismic_direction_warnings_appear_in_method_notes() {
         "missing seismic warning: {notes:?}"
     );
 }
+
+#[test]
+fn governing_method_can_be_chosen_and_is_never_substituted() {
+    let mut p = acads_2b_project();
+    p.methods.methods = vec![LemMethod::JanbuSimplified, LemMethod::Spencer];
+    let lowest = run_analysis(&p, None).unwrap();
+    assert_eq!(
+        lowest.global_minimum().unwrap().0,
+        LemMethod::JanbuSimplified
+    );
+    assert!(report_text(&lowest).contains("lowest of 2 methods"));
+
+    p.methods.governing = Some(LemMethod::Spencer);
+    let mut chosen = run_analysis(&p, None).unwrap();
+    assert_eq!(chosen.global_minimum().unwrap().0, LemMethod::Spencer);
+    assert!(report_text(&chosen).contains("Governing: Spencer"));
+    chosen.results.shift_remove(&LemMethod::Spencer);
+    assert!(chosen.global_minimum().is_none());
+
+    p.methods.governing = Some(LemMethod::Bishop);
+    assert!(run_analysis(&p, None).is_err(), "not a selected method");
+}
+
+#[test]
+fn unassigned_regions_appear_in_the_report() {
+    let mut p = ss2d_core::examples::acads_1c_project();
+    p.assignments.clear();
+    p.surfaces.surface_type = SurfaceType::User;
+    p.surfaces.user_circle = Some(ss2d_core::FixedCircle::new(28.0, 29.0, 25.0));
+    p.methods.methods = vec![LemMethod::Bishop];
+    let txt = report_text(&run_analysis(&p, None).unwrap());
+    assert!(txt.contains("has no material assignment"), "{txt}");
+}

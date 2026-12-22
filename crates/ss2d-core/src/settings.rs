@@ -199,6 +199,9 @@ fn de_f_end<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<f64, D::Erro
 pub struct MethodSettings {
     #[serde(default = "default_methods", deserialize_with = "de_methods")]
     pub methods: Vec<LemMethod>,
+    /// Method whose FS governs the design check; `None` takes the lowest FS of all methods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub governing: Option<LemMethod>,
     #[serde(default = "default_n_slices", deserialize_with = "de_n_slices")]
     pub n_slices: usize,
     #[serde(default = "default_tolerance", deserialize_with = "de_tolerance")]
@@ -219,6 +222,7 @@ impl Default for MethodSettings {
     fn default() -> Self {
         Self {
             methods: default_methods(),
+            governing: None,
             n_slices: default_n_slices(),
             tolerance: default_tolerance(),
             max_iter: default_max_iter(),

@@ -37,7 +37,11 @@ pub enum WorkspaceMode {
 enum PendingAction {
     New,
     Open(PathBuf),
-    ImportDxf(Project, String),
+    ImportDxf {
+        project: Project,
+        message: String,
+        warnings: Vec<String>,
+    },
     OpenExample(Project, String),
     Close,
 }
@@ -47,7 +51,7 @@ impl PendingAction {
         match self {
             Self::New => "Creating a new project".to_string(),
             Self::Open(path) => format!("Opening {}", path.display()),
-            Self::ImportDxf(..) => "Replacing the model with the imported DXF".to_string(),
+            Self::ImportDxf { .. } => "Replacing the model with the imported DXF".to_string(),
             Self::OpenExample(_, name) => format!("Loading the example \"{name}\""),
             Self::Close => "Closing SlipSurface2D".to_string(),
         }
@@ -70,6 +74,9 @@ pub struct SlipSurfaceApp {
     pub results_stale: bool,
     last_stale_check: Option<u64>,
     pending_action: Option<PendingAction>,
+    /// Warnings of the last DXF import, shown until the user closes them.
+    import_warnings: Vec<String>,
+    last_focus: Option<egui::Id>,
     force_close: bool,
 }
 
@@ -89,6 +96,8 @@ impl Default for SlipSurfaceApp {
             results_stale: false,
             last_stale_check: None,
             pending_action: None,
+            import_warnings: Vec::new(),
+            last_focus: None,
             force_close: false,
         }
     }
@@ -133,6 +142,25 @@ impl SlipSurfaceApp {
         label: impl Into<String>,
     ) {
         self.doc.set_project(project, path);
+        self.reset_views();
+        self.status_message = label.into();
+    }
+
+    /// Replace the model with an imported one as an undoable edit. The document loses its file
+    /// path, so that saving cannot overwrite the previous project file by accident.
+    fn import_model(&mut self, project: Project, message: String, warnings: Vec<String>) {
+        self.doc.end_edit_group();
+        self.doc.edit("Import DXF", |p| *p = project);
+        self.doc.end_edit_group();
+        self.doc.path = None;
+        self.reset_views();
+        self.import_warnings = warnings;
+        self.status_message = message;
+    }
+
+    /// Drop results and view state that belong to the previous model.
+    fn reset_views(&mut self) {
+        self.import_warnings.clear();
         self.results = None;
         self.results_stale = false;
         self.last_stale_check = Some(self.doc.revision());
@@ -145,7 +173,6 @@ impl SlipSurfaceApp {
         self.cad.note_editor = None;
         self.cad.fit_requested = true;
         self.mode = WorkspaceMode::Modeler;
-        self.status_message = label.into();
     }
 
     pub fn start_compute(&mut self, ctx: &egui::Context) {
@@ -166,10 +193,17 @@ impl SlipSurfaceApp {
                 Ok(res) => {
                     let msg = if let Some((gm, gr)) = res.global_minimum() {
                         format!(
-                            "Analysis complete in {:.2} s — Governing: {} FS = {:.3}",
+                            "Analysis complete in {:.2} s — Governing: {} FS = {:.3} ({})",
                             res.elapsed_secs,
                             gm.display_name(),
-                            gr.fos
+                            gr.fos,
+                            res.governing_basis()
+                        )
+                    } else if let Some(m) = res.project.methods.governing {
+                        format!(
+                            "Analysis finished in {:.2} s; the governing method, {}, gave no FS.",
+                            res.elapsed_secs,
+                            m.display_name()
                         )
                     } else {
                         format!(
@@ -238,8 +272,12 @@ impl SlipSurfaceApp {
                 }
                 Err(err) => self.status_message = format!("Open failed: {err}"),
             },
-            PendingAction::ImportDxf(project, message) => {
-                self.load_project(project, None, message);
+            PendingAction::ImportDxf {
+                project,
+                message,
+                warnings,
+            } => {
+                self.import_model(project, message, warnings);
             }
             PendingAction::OpenExample(project, name) => {
                 self.load_project(project, None, format!("Loaded example: {name}"));
@@ -354,6 +392,54 @@ impl SlipSurfaceApp {
         }
     }
 
+    fn show_import_warnings(&mut self, ctx: &egui::Context) {
+        if self.import_warnings.is_empty() {
+            return;
+        }
+        let mut close = false;
+        egui::Modal::new(egui::Id::unique("dxf_import_warnings")).show(ctx, |ui| {
+            ui.set_max_width(460.0);
+            ui.heading("DXF Import Warnings");
+            egui::ScrollArea::vertical()
+                .max_height(300.0)
+                .show(ui, |ui| {
+                    for warning in &self.import_warnings {
+                        ui.label(format!("• {warning}"));
+                    }
+                    if let Some(b) = ss2d_core::BBox::from_points(&self.doc.project.external) {
+                        ui.add_space(6.0);
+                        ui.label(format!(
+                            "Imported model size: {:.2} m × {:.2} m. Check that this is right.",
+                            b.max_x - b.min_x,
+                            b.max_y - b.min_y
+                        ));
+                    }
+                });
+            ui.add_space(6.0);
+            close = ui.button("OK").clicked();
+        });
+        if close {
+            self.import_warnings.clear();
+        }
+    }
+
+    /// Split undo steps where a user gesture starts or ends. `frame_end` is false at the start of
+    /// a frame, before any widget can edit the document.
+    fn update_edit_group(&mut self, ctx: &egui::Context, frame_end: bool) {
+        if frame_end {
+            let pointer_down = ctx.input(|i| i.pointer.any_down());
+            if !pointer_down && !ctx.egui_wants_keyboard_input() {
+                self.doc.end_edit_group();
+            }
+            return;
+        }
+        let focus = ctx.memory(|m| m.focused());
+        if ctx.input(|i| i.pointer.any_pressed()) || focus != self.last_focus {
+            self.doc.end_edit_group();
+        }
+        self.last_focus = focus;
+    }
+
     fn show_note_editor(&mut self, ctx: &egui::Context) {
         let Some(editor) = self.cad.note_editor.clone() else {
             return;
@@ -452,6 +538,7 @@ impl SlipSurfaceApp {
         if ctx.egui_wants_keyboard_input()
             || self.pending_action.is_some()
             || self.cad.note_editor.is_some()
+            || !self.import_warnings.is_empty()
         {
             return;
         }
@@ -646,7 +733,14 @@ impl SlipSurfaceApp {
                                         warnings.len()
                                     )
                                 };
-                                self.request_action(PendingAction::ImportDxf(proj, msg), &ctx);
+                                self.request_action(
+                                    PendingAction::ImportDxf {
+                                        project: proj,
+                                        message: msg,
+                                        warnings,
+                                    },
+                                    &ctx,
+                                );
                             }
                             Err(err) => self.status_message = format!("DXF import failed: {err}"),
                         }
@@ -849,6 +943,7 @@ pub fn install_bundled_fonts(ctx: &egui::Context) {
 impl eframe::App for SlipSurfaceApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.update_edit_group(&ctx, false);
         self.poll_worker();
         self.handle_shortcuts(&ctx);
         self.handle_close_request(&ctx);
@@ -902,6 +997,8 @@ impl eframe::App for SlipSurfaceApp {
         );
         self.show_note_editor(&ctx);
         self.show_unsaved_changes_dialog(&ctx);
+        self.show_import_warnings(&ctx);
+        self.update_edit_group(&ctx, true);
     }
 }
 
@@ -920,6 +1017,28 @@ mod tests {
             elapsed_secs: 0.0,
             finished_at: String::new(),
         }
+    }
+
+    #[test]
+    fn dxf_import_can_be_undone_and_forgets_the_file_path() {
+        let mut app = SlipSurfaceApp::default();
+        app.doc.path = Some(PathBuf::from("original.slp.json"));
+        let original = app.doc.project.clone();
+        app.execute_action(
+            PendingAction::ImportDxf {
+                project: ss2d_core::examples::acads_1c_project(),
+                message: "Imported".to_string(),
+                warnings: vec!["DXF has no units".to_string()],
+            },
+            None,
+        );
+        assert_ne!(app.doc.project, original);
+        assert!(app.doc.is_dirty());
+        assert_eq!(app.doc.path, None);
+        assert_eq!(app.import_warnings.len(), 1);
+
+        assert!(app.doc.undo().is_some());
+        assert_eq!(app.doc.project, original);
     }
 
     #[test]

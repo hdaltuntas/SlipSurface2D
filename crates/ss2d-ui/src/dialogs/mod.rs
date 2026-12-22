@@ -259,6 +259,34 @@ impl DialogHub {
                             }
                         }
                     }
+                    if edited
+                        .methods
+                        .governing
+                        .is_some_and(|g| !edited.methods.methods.contains(&g))
+                    {
+                        edited.methods.governing = None;
+                    }
+                    ui.horizontal(|ui| {
+                        const LOWEST: &str = "Lowest of all methods";
+                        ui.label("Governing FS:");
+                        egui::ComboBox::from_id_salt("governing_method_cb")
+                            .selected_text(
+                                edited
+                                    .methods
+                                    .governing
+                                    .map_or(LOWEST, |m| m.display_name()),
+                            )
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut edited.methods.governing, None, LOWEST);
+                                for m in edited.methods.methods.clone() {
+                                    ui.selectable_value(
+                                        &mut edited.methods.governing,
+                                        Some(m),
+                                        m.display_name(),
+                                    );
+                                }
+                            });
+                    });
                     ui.separator();
                     egui::Grid::new("methods_num_grid")
                         .num_columns(2)

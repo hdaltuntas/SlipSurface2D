@@ -79,6 +79,7 @@ pub fn show_interpret(
                             col,
                             format!("Governing: {}  FS = {:.3}", gm.display_name(), gr.fos),
                         );
+                        ui.small(format!("({})", res.governing_basis()));
                         ui.separator();
                     }
 

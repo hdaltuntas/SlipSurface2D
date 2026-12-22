@@ -318,6 +318,32 @@ where
     (f64::NAN, 0)
 }
 
+/// Horizontal water force, in the solving frame, that the Ordinary method adds to slice `i`.
+///
+/// The method neglects interslice forces, but the water thrusts on the slice faces are part of
+/// the hydrostatic pressure around the slice. Leaving them out while the horizontal ponded-water
+/// force is kept makes the FS of a submerged slope depend on the depth of water above it.
+///
+/// - Circle: the pore force `u l cos²α` in the base normal already assumes that all horizontal
+///   water forces balance, so the ponded-water force is taken out again.
+/// - Other surfaces: the net water thrust of the two faces is added. The two ends of the sliding
+///   mass carry none, as in the interslice relation of the force-equilibrium methods.
+fn ordinary_water_hx(s: &SliceSet, i: usize) -> f64 {
+    let sign = if s.direction == 1 { -1.0 } else { 1.0 };
+    if s.is_circular() {
+        return -sign * s.pond_qx.get(i).copied().unwrap_or(0.0);
+    }
+    let n = s.n();
+    let face = |k: usize| {
+        if k == 0 || k == n {
+            0.0
+        } else {
+            s.face_water.get(k).copied().unwrap_or(0.0)
+        }
+    };
+    sign * (face(i) - face(i + 1))
+}
+
 /// Ordinary / Fellenius method (moment form for circular surfaces, force form along the base
 /// for non-circular surfaces).
 pub fn ordinary(s: &SliceSet, tol: f64, max_iter: usize) -> LemResult {
@@ -332,7 +358,7 @@ pub fn ordinary(s: &SliceSet, tol: f64, max_iter: usize) -> LemResult {
         let mut sigma_n = Vec::with_capacity(n);
         for i in 0..n {
             let (qx, qy, _) = frame_ext_at(s, i, fos);
-            let hx = -s.fh(i) + qx;
+            let hx = -s.fh(i) + qx + ordinary_water_hx(s, i);
             let v = s.wv(i) - qy;
             if !is_circ {
                 driving_force += v * sin_a[i] - hx * cos_a[i];
@@ -396,7 +422,7 @@ pub fn ordinary(s: &SliceSet, tol: f64, max_iter: usize) -> LemResult {
         let mut fy_res = 0.0;
         for i in 0..n {
             let (qx, qy, _) = frame_ext_at(s, i, fos);
-            let hx = -s.fh(i) + qx;
+            let hx = -s.fh(i) + qx + ordinary_water_hx(s, i);
             let v = s.wv(i) - qy;
             let pore_force = s.u[i] * s.l[i];
             let n_tot = n_eff[i] + pore_force;

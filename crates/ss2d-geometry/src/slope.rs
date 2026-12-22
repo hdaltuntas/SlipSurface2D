@@ -148,14 +148,36 @@ impl SlopeGeometry {
             .materials
             .first()
             .map_or("Soil 1", |m| m.name.as_str());
-        boundary_geometry(
+        let mut geom = boundary_geometry(
             &project.external,
             &project.material_boundaries,
             &project.assignments,
             default_mat,
             project.water_table.as_deref(),
             project.name(),
-        )
+        )?;
+        geom.warn_unassigned_regions(project);
+        Ok(geom)
+    }
+
+    /// Warn about regions that silently took the first material. With a single material defined
+    /// there is nothing to choose, so no warning is given.
+    fn warn_unassigned_regions(&mut self, project: &Project) {
+        if project.materials.len() < 2 {
+            return;
+        }
+        for r in &self.regions {
+            if project.assignments.iter().any(|a| r.contains(a.point)) {
+                continue;
+            }
+            let place = r
+                .representative_point()
+                .map_or(String::new(), |p| format!(" at ({:.2}, {:.2})", p.x, p.y));
+            self.warnings.push(format!(
+                "The region{place} has no material assignment; the first material, '{}', is used.",
+                r.material
+            ));
+        }
     }
 
     /// Validate `project` and return both `SlopeGeometry` and the underlying `RegionBuildOutput`
@@ -184,6 +206,7 @@ impl SlopeGeometry {
         let wt = validate_and_extend_water_table(project.water_table.as_deref(), x0, x1)?;
         let mut geom = Self::new(surface, built.regions.clone(), wt, project.name())?;
         geom.warnings.clone_from(&built.warnings);
+        geom.warn_unassigned_regions(project);
         Ok((geom, built))
     }
 

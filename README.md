@@ -162,7 +162,8 @@ When building from source, put the arguments after `--`, for example
 
 Batch analysis prints the text report to stdout and messages to stderr, and returns exit code
 0 on success, 1 if the project cannot be loaded, the analysis fails, no method gives a factor of
-safety or the PDF export fails, and 2 for invalid arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
+safety (or the chosen governing method gives none) or the PDF export fails, and 2 for invalid
+arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
 executable is a GUI program: `--batch` prints to the terminal it was started from, but the
 shell does not wait for a GUI program, so the prompt can come back before the report and the
 exit code is lost. `slipsurface2d-cli` is a console program, so shells wait for it and
@@ -196,7 +197,8 @@ shows its own toolbar.
 7. **Interpret** — review the critical surfaces of all methods, query slices and
    create the **PDF report** (Ctrl+P).
 
-Every edit can be undone (Ctrl+Z / Ctrl+Y). Changing the model flags any displayed results as
+Every edit can be undone (Ctrl+Z / Ctrl+Y); dragging a value or typing in a field counts as one
+step. Changing the model flags any displayed results as
 outdated and shows a banner with a **Recompute** button; display-only changes (colours, labels,
 notes) do not. New, Open, Import DXF and window close ask before discarding unsaved changes.
 
@@ -292,6 +294,12 @@ notes) do not. New, Open, Import DXF and window close ask before discarding unsa
   water thrust on the slice face below the water table. The FS of a submerged slope therefore
   does not depend on the depth of water above it. Programs that incline the total force give
   different (usually higher) values when a water table is present.
+- **Ordinary / Fellenius and water:** the method neglects interslice forces, but the water
+  thrusts on the slice faces are kept in balance with the ponded water, so its FS does not
+  depend on the depth of water above a submerged slope either.
+- **Governing FS:** the lowest FS of all selected methods, or the FS of one method chosen in
+  *Project Settings → Methods*. The report states which. If the chosen method gives no FS, no
+  other method takes its place.
 - **Non-linear strength:** for curved envelopes the solvers iterate on the effective normal
   stress on each slice base and use the instantaneous (tangent) c and φ.
 - **Admissibility:** solutions with mα < 0.2 (Whitman & Bailey) or a negative mobilised base
@@ -447,7 +455,8 @@ both workspaces.
 ### DXF
 
 *File → Import DXF / Export DXF* exchanges the 2D geometry. Importing replaces the current
-model and can be undone with Ctrl+Z.
+model and can be undone with Ctrl+Z; the imported model has no file name until it is saved.
+Import warnings (missing units, skipped entities) are listed with the size of the model.
 
 | Layer | Content |
 |---|---|

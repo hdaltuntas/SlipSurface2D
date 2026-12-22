@@ -249,3 +249,58 @@ fn renaming_a_material_in_the_dialog_keeps_assignments() {
     }
     project.validate().unwrap();
 }
+
+#[test]
+fn drawing_a_support_needs_a_support_type_and_uses_the_active_one() {
+    let mut app = SlipSurfaceApp::default();
+    app.cad.tool = ss2d_ui::cad::CadTool::DrawSupport;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                ss2d_ui::modeler::show_modeler(
+                    ui,
+                    &mut app.doc,
+                    &mut app.cad,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    let draw = |harness: &mut Harness<'_, SlipSurfaceApp>| {
+        for pos in [egui::pos2(400.0, 300.0), egui::pos2(500.0, 420.0)] {
+            harness.event(egui::Event::PointerMoved(pos));
+            for pressed in [true, false] {
+                harness.event(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                harness.step();
+            }
+        }
+    };
+    harness.run_steps(2);
+    draw(&mut harness);
+    assert!(harness.state().doc.project.supports.is_empty());
+    assert!(harness.state().status_message.contains("support type"));
+
+    for name in ["Nail A", "Nail B"] {
+        harness
+            .state_mut()
+            .doc
+            .project
+            .support_types
+            .push(ss2d_core::SupportType {
+                name: name.to_string(),
+                ..Default::default()
+            });
+    }
+    harness.state_mut().cad.active_support_type_idx = 1;
+    draw(&mut harness);
+    let supports = &harness.state().doc.project.supports;
+    assert_eq!(supports.len(), 1);
+    assert_eq!(supports[0].support_type, "Nail B");
+}

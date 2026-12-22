@@ -330,6 +330,14 @@ impl Project {
         if self.seismic.kh < 0.0 || !(-1.0..=1.0).contains(&self.seismic.kv) {
             return Err(CoreError::validation("kh ≥ 0 and −1 ≤ kv ≤ 1 required."));
         }
+        if let Some(m) = self.methods.governing {
+            if !self.methods.methods.contains(&m) {
+                return Err(CoreError::validation(format!(
+                    "The governing method '{}' is not among the selected methods.",
+                    m.display_name()
+                )));
+            }
+        }
         if self.methods.tolerance <= 0.0 {
             return Err(CoreError::validation("Solver tolerance must be positive."));
         }

@@ -95,6 +95,9 @@ pub struct SliceSet {
     /// water table and between slip surface and ground. Zero without a water table.
     #[serde(default)]
     pub face_water: Vec<f64>,
+    /// Horizontal ponded-water force [kN/m] on the slice top; already included in `qx_a`.
+    #[serde(default)]
+    pub pond_qx: Vec<f64>,
     pub sigma_v_eff: Vec<f64>,
     pub mat_idx: Vec<usize>,
     #[serde(skip)]
@@ -838,6 +841,7 @@ pub fn make_slices(
         u,
         u_excess,
         face_water,
+        pond_qx: ponded.qx,
         sigma_v_eff,
         mat_idx,
         materials: mats_owned,
