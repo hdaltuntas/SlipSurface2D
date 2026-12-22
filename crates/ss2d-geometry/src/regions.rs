@@ -1146,6 +1146,10 @@ fn dangling_messages(
     warnings
 }
 
+/// Largest gap [m] closed between the end of a material boundary and the external boundary, so
+/// that ends in a large model are not moved by a visible distance.
+const MAX_SNAP_TOL: f64 = 0.2;
+
 /// Build planar material regions from an external polygon, internal material polylines, and assignments
 ///.
 pub fn build_regions(
@@ -1160,7 +1164,7 @@ pub fn build_regions(
         GeometryError::InvalidGeometry("The external boundary has zero area.".to_string())
     })?;
     let size = (rect.max().x - rect.min().x).max(rect.max().y - rect.min().y);
-    let tol = snap_tol.unwrap_or(2e-3 * size);
+    let tol = snap_tol.unwrap_or((2e-3 * size).min(MAX_SNAP_TOL));
     let scale = size.max(1.0);
     let eps_node = 1e-9 * scale;
     let domain_area = domain.unsigned_area();

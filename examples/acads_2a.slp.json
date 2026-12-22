@@ -258,7 +258,7 @@
         "gle"
       ],
       "n_slices": 50,
-      "tolerance": 0.005,
+      "tolerance": 0.0001,
       "max_iter": 75,
       "interslice": "half-sine",
       "f_start": 0.5,

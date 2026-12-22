@@ -147,3 +147,41 @@ fn unassigned_regions_appear_in_the_report() {
     let txt = report_text(&run_analysis(&p, None).unwrap());
     assert!(txt.contains("has no material assignment"), "{txt}");
 }
+
+#[test]
+fn slope_limits_apply_to_the_ground_end_behind_a_tension_crack() {
+    let mut p = ss2d_core::examples::acads_1b_project();
+    p.methods.methods = vec![LemMethod::Bishop];
+    p.surfaces.effort = SearchEffort::Fast;
+    let free = run_analysis(&p, None).unwrap();
+    let slices = &free.results[&LemMethod::Bishop].slices;
+    assert!(slices.crack.is_some());
+    let ground = slices.ground_ends.unwrap().1;
+    assert!(ground - slices.x_entry > 0.5, "the crack cuts the surface");
+
+    // A crest range that holds the ground end but not the crack
+    p.surfaces.right_range = Some([ground - 0.1, ground + 0.1]);
+    let limited = run_analysis(&p, None).unwrap();
+    let fos = |r: &AnalysisResults| r.results.get(&LemMethod::Bishop).map(|r| r.fos);
+    let (a, b) = (
+        fos(&free).unwrap(),
+        fos(&limited).expect("surfaces in range"),
+    );
+    assert!((a - b).abs() < 0.01 * a, "{a} vs {b}");
+}
+
+#[test]
+fn a_critical_surface_at_the_model_base_is_noted() {
+    let mut p = acads_1a_project();
+    p.methods.methods = vec![LemMethod::Bishop];
+    p.surfaces.effort = SearchEffort::Fast;
+    let noted = |p: &ss2d_core::Project| {
+        report_text(&run_analysis(p, None).unwrap()).contains("touches the model base")
+    };
+    assert!(!noted(&p), "toe circle, well above the base");
+
+    // Undrained strength: the critical circle goes as deep as the model allows
+    p.materials[0].phi = 0.0;
+    p.materials[0].c = 40.0;
+    assert!(noted(&p));
+}

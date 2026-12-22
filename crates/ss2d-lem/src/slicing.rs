@@ -105,6 +105,10 @@ pub struct SliceSet {
     pub surface: SlipSurfaceDef,
     pub x_exit: f64,
     pub x_entry: f64,
+    /// Left and right `x` where the slip surface meets the ground, before a tension crack cuts
+    /// it. `None` in results saved by older versions.
+    #[serde(default)]
+    pub ground_ends: Option<(f64, f64)>,
     /// `-1` for right-to-left movement toward `-x`; `+1` for mirrored left-to-right movement toward `+x`.
     pub direction: i32,
     pub y_cg: Vec<f64>,
@@ -267,7 +271,8 @@ fn integrate_columns(
         let mut y_cg = vec![0.0; n];
         if let Some(wt_arr) = wt {
             for j in 0..n {
-                let yc = wt_arr[j].clamp(y_base[j], y_top[j]);
+                // Not `clamp`: it panics where rounding puts the base just above the ground
+                let yc = wt_arr[j].min(y_top[j]).max(y_base[j]);
                 let h_sat = (yc - y_base[j]).max(0.0);
                 let h_dry = (y_top[j] - yc).max(0.0);
                 let w_sat = gam_sat[mi] * h_sat;
@@ -498,6 +503,7 @@ pub fn make_slices(
             "slip surface does not define a sliding mass inside the model".to_string(),
         )
     })?;
+    let ground_ends = Some((ext.x_exit, ext.x_entry));
     let mut x_exit = ext.x_exit;
     let mut x_entry = ext.x_entry;
 
@@ -636,7 +642,7 @@ pub fn make_slices(
         }
         let Some(mi) = found else {
             return Err(LemError::Slicing(
-                "slip surface leaves the model domain".to_string(),
+                "slip surface goes below the model base or leaves the model".to_string(),
             ));
         };
         mat_idx.push(mi);
@@ -848,6 +854,7 @@ pub fn make_slices(
         surface: surf.to_def(),
         x_exit,
         x_entry,
+        ground_ends,
         direction,
         y_cg,
         kh: opts.kh,
@@ -861,4 +868,32 @@ pub fn make_slices(
         support_forces,
         crack: crack_hit,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_base_rounded_above_the_ground_does_not_panic() {
+        let square = geo::Rect::new((0.0, 0.0), (2.0, 1.0)).to_polygon();
+        let region = Region {
+            polygon: square,
+            material: "Soil".to_string(),
+        };
+        let (w, y_cg, ..) = integrate_columns(
+            &[region],
+            &[0],
+            &[18.0],
+            &[20.0],
+            &[false],
+            &[1.0],
+            &[1.0 + 1e-10],
+            &[1.0],
+            Some(&[2.0]),
+            &[0],
+        );
+        assert!(w[0].abs() < 1e-6);
+        assert!(y_cg[0].is_finite());
+    }
 }

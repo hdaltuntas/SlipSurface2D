@@ -304,3 +304,40 @@ fn drawing_a_support_needs_a_support_type_and_uses_the_active_one() {
     assert_eq!(supports.len(), 1);
     assert_eq!(supports[0].support_type, "Nail B");
 }
+
+#[test]
+fn looking_at_the_coordinate_table_does_not_change_the_project() {
+    let mut app = SlipSurfaceApp::default();
+    app.dialogs.coord_table_open = true;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                app.dialogs.show_all(
+                    ui.ctx(),
+                    &mut app.doc,
+                    None,
+                    &app.worker,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    harness.run_steps(3);
+    for tab in ["Water", "Crack", "User"] {
+        harness.get_by_label(tab).click();
+        harness.run_steps(3);
+        assert!(!harness.state().doc.is_dirty(), "{tab}");
+    }
+
+    harness.get_by_label("Water").click();
+    harness.run_steps(3);
+    harness.get_by_label("+ Add Point").click();
+    harness.run_steps(3);
+    let water = harness.state().doc.project.water_table.clone();
+    assert_eq!(water.map(|pts| pts.len()), Some(1));
+    harness.get_by_label("X").click();
+    harness.run_steps(3);
+    assert_eq!(harness.state().doc.project.water_table, None);
+}
