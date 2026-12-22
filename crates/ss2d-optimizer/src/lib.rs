@@ -123,7 +123,8 @@ pub struct SearchResult {
     pub lem: LemResult,
     pub slices: SliceSet,
     pub n_evals: usize,
-    pub top: Vec<(f64, SlipSurfaceDef)>,
+    /// Lowest distinct candidates as `(fos, surface, (x_exit, x_entry))`, lowest first.
+    pub top: Vec<(f64, SlipSurfaceDef, (f64, f64))>,
     pub message: String,
     pub method: LemMethod,
     pub kv: Option<f64>,
@@ -666,7 +667,7 @@ fn distinct_top(
     seen: &[(f64, SlipSurfaceDef, (f64, f64))],
     k: usize,
     geom: &SlopeGeometry,
-) -> Vec<(f64, SlipSurfaceDef)> {
+) -> Vec<(f64, SlipSurfaceDef, (f64, f64))> {
     if k == 0 || seen.is_empty() {
         return Vec::new();
     }
@@ -687,5 +688,5 @@ fn distinct_top(
             }
         }
     }
-    out.into_iter().map(|(f, s, _)| (f, s)).collect()
+    out
 }

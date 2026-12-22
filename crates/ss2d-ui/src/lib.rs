@@ -160,6 +160,10 @@ impl SlipSurfaceApp {
 
     /// Drop results and view state that belong to the previous model.
     fn reset_views(&mut self) {
+        // A running analysis is for the replaced model: stop it and never show its results
+        self.worker.cancel();
+        self.worker = worker::AnalysisWorker::new();
+        self.dialogs.forget_project();
         self.import_warnings.clear();
         self.results = None;
         self.results_stale = false;
@@ -1039,6 +1043,22 @@ mod tests {
 
         assert!(app.doc.undo().is_some());
         assert_eq!(app.doc.project, original);
+    }
+
+    #[test]
+    fn replacing_the_model_drops_the_running_analysis_and_the_report_title() {
+        let mut app = SlipSurfaceApp::default();
+        app.dialogs.report_opts.project = "Typed for the old model".to_string();
+        app.dialogs.report_opts.author = "Engineer".to_string();
+        app.worker
+            .start(app.doc.project.clone(), egui::Context::default());
+
+        app.load_project(ss2d_core::examples::acads_1c_project(), None, "Opened");
+
+        assert!(!app.worker.is_running());
+        assert!(app.worker.take_result().is_none());
+        assert!(app.dialogs.report_opts.project.is_empty());
+        assert_eq!(app.dialogs.report_opts.author, "Engineer");
     }
 
     #[test]

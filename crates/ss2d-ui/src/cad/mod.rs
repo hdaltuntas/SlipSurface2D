@@ -625,42 +625,8 @@ pub fn show_cad_canvas(
                                 });
                             }
                         }
-                        CadTool::DrawSupport => {
-                            let support_type = project
-                                .support_types
-                                .get(cad.active_support_type_idx)
-                                .or_else(|| project.support_types.first());
-                            if let Some(support_type) = support_type {
-                                cad.draft_pts.push(snapped);
-                                if cad.draft_pts.len() >= 2 {
-                                    let a = cad.draft_pts[0];
-                                    let b = cad.draft_pts[1];
-                                    cad.draft_pts.clear();
-                                    action = Some(CanvasAction::AddSupport(SupportPlacement::new(
-                                        a,
-                                        b,
-                                        support_type.name.clone(),
-                                    )));
-                                }
-                            } else {
-                                action =
-                                    Some(CanvasAction::StatusMessage(NO_SUPPORT_TYPE.to_string()));
-                            }
-                        }
                         t if t.is_polyline_tool() => {
-                            cad.draft_pts.push(snapped);
-                            if t == CadTool::Measure && cad.draft_pts.len() == 2 {
-                                let a = cad.draft_pts[0];
-                                let b = cad.draft_pts[1];
-                                let dx = b.x - a.x;
-                                let dy = b.y - a.y;
-                                let dist = dx.hypot(dy);
-                                let ang = dy.atan2(dx).to_degrees();
-                                action = Some(CanvasAction::StatusMessage(format!(
-                                    "Distance = {dist:.3} m  (dx = {dx:.3}, dy = {dy:.3}, angle = {ang:.1}°)"
-                                )));
-                                cad.draft_pts.clear();
-                            }
+                            action = place_draft_point(cad, project, snapped);
                         }
                         _ => {}
                     }
@@ -974,12 +940,12 @@ pub fn show_cad_canvas(
                 // 2. Top N candidate slip surfaces
                 if cad.display.show_top_surfaces {
                     let top_col = Color32::from_rgba_unmultiplied(120, 130, 145, 95);
-                    for (_, surf_def) in sr.top.iter().skip(1) {
+                    for (_, surf_def, (x_exit, x_entry)) in sr.top.iter().skip(1) {
                         draw_slip_surface_def(
                             &canvas_painter,
                             surf_def,
-                            sr.slices.x_exit,
-                            sr.slices.x_entry,
+                            *x_exit,
+                            *x_entry,
                             Stroke::new(1.0, top_col),
                             cad,
                             canvas_rect,
@@ -1163,6 +1129,51 @@ pub fn show_cad_canvas(
     );
 
     action
+}
+
+/// Add one vertex, clicked or typed, to the draft of the active polyline tool. Returns the
+/// action of a tool that is complete after two points.
+pub fn place_draft_point(
+    cad: &mut CadState,
+    project: &Project,
+    point: Point2,
+) -> Option<CanvasAction> {
+    if cad.tool == CadTool::DrawSupport {
+        let Some(support_type) = project
+            .support_types
+            .get(cad.active_support_type_idx)
+            .or_else(|| project.support_types.first())
+        else {
+            return Some(CanvasAction::StatusMessage(NO_SUPPORT_TYPE.to_string()));
+        };
+        cad.draft_pts.push(point);
+        if cad.draft_pts.len() < 2 {
+            return None;
+        }
+        let a = cad.draft_pts[0];
+        let b = cad.draft_pts[1];
+        cad.draft_pts.clear();
+        return Some(CanvasAction::AddSupport(SupportPlacement::new(
+            a,
+            b,
+            support_type.name.clone(),
+        )));
+    }
+
+    cad.draft_pts.push(point);
+    if cad.tool == CadTool::Measure && cad.draft_pts.len() == 2 {
+        let a = cad.draft_pts[0];
+        let b = cad.draft_pts[1];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = dx.hypot(dy);
+        let ang = dy.atan2(dx).to_degrees();
+        cad.draft_pts.clear();
+        return Some(CanvasAction::StatusMessage(format!(
+            "Distance = {dist:.3} m  (dx = {dx:.3}, dy = {dy:.3}, angle = {ang:.1}°)"
+        )));
+    }
+    None
 }
 
 fn note_annotation(tool: CadTool, pts: Vec<Point2>, text: &str) -> Annotation {

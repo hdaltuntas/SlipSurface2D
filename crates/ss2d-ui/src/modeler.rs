@@ -6,8 +6,8 @@ use ss2d_core::MaterialAssignment;
 use ss2d_geometry::SlopeGeometry;
 
 use crate::cad::{
-    parse_coord_input, parse_hex_color, show_cad_canvas, CadState, CadTool, CanvasAction,
-    NO_SUPPORT_TYPE,
+    parse_coord_input, parse_hex_color, place_draft_point, show_cad_canvas, CadState, CadTool,
+    CanvasAction, NO_SUPPORT_TYPE,
 };
 use crate::document::Document;
 use crate::theme::ui_safe_text;
@@ -211,6 +211,7 @@ pub fn show_modeler(
         });
 
     // Bottom Coordinate Input Bar
+    let mut typed_action = None;
     egui::Panel::bottom("modeler_coord_bar")
         .exact_size(28.0)
         .show(ui, |ui| {
@@ -221,12 +222,17 @@ pub fn show_modeler(
                         .desired_width(180.0)
                         .hint_text("e.g. 20,10 or @10<45"),
                 );
-                if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                // Enter is consumed so that the canvas does not also read it as "finish the
+                // draft". With an empty box the key is left to the canvas.
+                if resp.lost_focus()
+                    && !cad.coord_input.trim().is_empty()
+                    && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
+                {
                     let last = cad.draft_pts.last().copied();
                     if let Some(pt) = parse_coord_input(&cad.coord_input, last) {
                         if cad.tool.is_polyline_tool() {
-                            cad.draft_pts.push(pt);
                             *status_message = format!("Added point ({:.3}, {:.3})", pt.x, pt.y);
+                            typed_action = place_draft_point(cad, &doc.project, pt);
                         }
                         cad.coord_input.clear();
                     } else {
@@ -243,7 +249,8 @@ pub fn show_modeler(
 
     // Central 2D CAD Canvas
     egui::CentralPanel::default().show(ui, |ui| {
-        if let Some(act) = show_cad_canvas(ui, cad, &doc.project, None, None, false) {
+        let canvas_action = show_cad_canvas(ui, cad, &doc.project, None, None, false);
+        for act in typed_action.take().into_iter().chain(canvas_action) {
             match act {
                 CanvasAction::FinishExternal(pts) => {
                     doc.edit("Draw External Boundary", |p| p.external = pts);
@@ -263,7 +270,8 @@ pub fn show_modeler(
                     doc.edit("Draw Tension Crack", |p| p.tension_crack = Some(pts));
                     *status_message = "Tension crack updated.".to_string();
                 }
-                CanvasAction::FinishUserSurface(pts) => {
+                CanvasAction::FinishUserSurface(mut pts) => {
+                    pts.sort_by(|a, b| a.x.total_cmp(&b.x));
                     doc.edit("Draw User Slip Surface", |p| {
                         p.surfaces.user_surface = Some(pts);
                         p.surfaces.user_circle = None;

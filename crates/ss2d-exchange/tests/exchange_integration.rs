@@ -54,6 +54,23 @@ fn dxf_export_rejects_empty_geometry() {
 }
 
 #[test]
+fn dxf_export_with_both_a_circle_and_a_polyline_surface_imports_again() {
+    let mut project = acads_1a_project();
+    project.surfaces.user_surface = Some(vec![Point2::new(20.0, 25.0), Point2::new(50.0, 35.0)]);
+    project.surfaces.user_circle = Some(FixedCircle::new(28.0, 49.0, 25.0));
+    let tmp = tempfile::tempdir().unwrap();
+    let out = tmp.path().join("both_surfaces.dxf");
+
+    export_dxf(&project, &out).unwrap();
+    let (imported, _) = import_dxf(&out).unwrap();
+
+    let circle = imported.surfaces.user_circle.expect("the circle in use");
+    assert!((circle.xc - 28.0).abs() < 1e-9);
+    assert!((circle.r - 25.0).abs() < 1e-9);
+    assert_eq!(imported.surfaces.user_surface, None);
+}
+
+#[test]
 fn dxf_round_trip_all_10_acads_presets() {
     let tmp = tempfile::tempdir().unwrap();
     assert_eq!(EXAMPLES.len(), 10);

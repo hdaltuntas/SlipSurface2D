@@ -2,6 +2,8 @@
 //! Project Settings, Materials, Surface Options, Loads & Supports, Coordinate Table,
 //! Compute Progress, Information Viewer, Rhai Scripting Console, and PDF Report Export.
 
+use std::ops::RangeInclusive;
+
 use eframe::egui;
 use ss2d_core::{
     FailureDirection, FixedCircle, ForceApplication, GroundwaterMethod, IntersliceFunction,
@@ -76,6 +78,8 @@ pub struct DialogHub {
     // PDF Report export state
     pub report_opts: ReportOptions,
     pub report_status: String,
+    /// Project title, author and company of the summary the report form last saw.
+    report_summary: (String, String, String),
 }
 
 impl Default for DialogHub {
@@ -108,8 +112,49 @@ impl Default for DialogHub {
             script_log: String::new(),
             report_opts: ReportOptions::default(),
             report_status: String::new(),
+            report_summary: Default::default(),
         }
     }
+}
+
+/// A drag field for a value stored in the project. `range` limits what the user can enter; a
+/// stored value outside it (from a file or a script) is shown as it is, because looking at a
+/// dialog must not edit the project.
+fn project_value<'a, N: egui::emath::Numeric>(
+    value: &'a mut N,
+    range: RangeInclusive<N>,
+) -> egui::DragValue<'a> {
+    egui::DragValue::new(value)
+        .range(range)
+        .clamp_existing_to_range(false)
+}
+
+/// Total-stress models that never take pore pressure from the water table.
+fn ignores_water(model: MaterialModel) -> bool {
+    matches!(
+        model,
+        MaterialModel::Undrained | MaterialModel::UndrainedDepth
+    )
+}
+
+/// Adjust the water setting of `material` after its strength model changed from `previous`.
+fn follow_model_change(material: &mut MaterialSpec, previous: MaterialModel) {
+    if ignores_water(material.model) {
+        material.use_water = false;
+    } else if ignores_water(previous) || material.model == MaterialModel::Shansep {
+        // The checkbox is disabled for the models above, so their `false` was not chosen by the
+        // user and must not leave the new model dry.
+        material.use_water = true;
+    }
+}
+
+/// A report field that is empty, or still holds what was filled in from the project summary,
+/// follows the summary. Anything else the user typed or saved as their identity is kept.
+fn follow_summary(field: &mut String, seen: &mut String, summary: &str) {
+    if field.is_empty() || field == seen {
+        summary.clone_into(field);
+    }
+    summary.clone_into(seen);
 }
 
 /// Build a viewport-constrained, centered, scrollable dialog window that never overflows the screen.
@@ -144,6 +189,13 @@ fn dialog_window<'a>(
 }
 
 impl DialogHub {
+    /// Drop report fields that belong to a replaced project. Author, checker and company name
+    /// the user and stay.
+    pub fn forget_project(&mut self) {
+        self.report_opts.project.clear();
+        self.report_status.clear();
+    }
+
     pub fn show_all(
         &mut self,
         ctx: &egui::Context,
@@ -292,23 +344,18 @@ impl DialogHub {
                         .num_columns(2)
                         .show(ui, |ui| {
                             ui.label("Number of slices:");
-                            ui.add(
-                                egui::DragValue::new(&mut edited.methods.n_slices).range(5..=200),
-                            );
+                            ui.add(project_value(&mut edited.methods.n_slices, 5..=200));
                             ui.end_row();
                             ui.label("Tolerance:");
                             ui.add(
-                                egui::DragValue::new(&mut edited.methods.tolerance)
+                                project_value(&mut edited.methods.tolerance, 1e-6..=0.05)
                                     .speed(0.0001)
                                     .min_decimals(4)
-                                    .max_decimals(6)
-                                    .range(1e-6..=0.05),
+                                    .max_decimals(6),
                             );
                             ui.end_row();
                             ui.label("Max iterations:");
-                            ui.add(
-                                egui::DragValue::new(&mut edited.methods.max_iter).range(10..=500),
-                            );
+                            ui.add(project_value(&mut edited.methods.max_iter, 10..=500));
                             ui.end_row();
                             ui.label("Interslice function (GLE):");
                             egui::ComboBox::from_id_salt("interslice_cb")
@@ -346,23 +393,16 @@ impl DialogHub {
                         ui.end_row();
                         ui.label("Water unit weight γw [kN/m³]:");
                         ui.add(
-                            egui::DragValue::new(&mut edited.groundwater.gamma_w)
-                                .speed(0.05)
-                                .range(0.1..=20.0),
+                            project_value(&mut edited.groundwater.gamma_w, 0.1..=20.0).speed(0.05),
                         );
                         ui.end_row();
                         ui.label("Global Ru:");
-                        ui.add(
-                            egui::DragValue::new(&mut edited.groundwater.ru)
-                                .speed(0.01)
-                                .range(0.0..=1.0),
-                        );
+                        ui.add(project_value(&mut edited.groundwater.ru, 0.0..=1.0).speed(0.01));
                         ui.end_row();
                         ui.label("Tension crack water fill (0–1):");
                         ui.add(
-                            egui::DragValue::new(&mut edited.groundwater.crack_water)
-                                .speed(0.05)
-                                .range(0.0..=1.0),
+                            project_value(&mut edited.groundwater.crack_water, 0.0..=1.0)
+                                .speed(0.05),
                         );
                         ui.end_row();
                     });
@@ -370,18 +410,10 @@ impl DialogHub {
                 SettingsTab::Seismic => {
                     egui::Grid::new("seis_grid").num_columns(2).show(ui, |ui| {
                         ui.label("Horizontal coefficient kh:");
-                        ui.add(
-                            egui::DragValue::new(&mut edited.seismic.kh)
-                                .speed(0.01)
-                                .range(0.0..=1.0),
-                        );
+                        ui.add(project_value(&mut edited.seismic.kh, 0.0..=1.0).speed(0.01));
                         ui.end_row();
                         ui.label("Vertical coefficient kv (+ upward):");
-                        ui.add(
-                            egui::DragValue::new(&mut edited.seismic.kv)
-                                .speed(0.01)
-                                .range(-1.0..=1.0),
-                        );
+                        ui.add(project_value(&mut edited.seismic.kv, -1.0..=1.0).speed(0.01));
                         ui.end_row();
                         ui.label("Check both ±kv directions:");
                         ui.checkbox(&mut edited.seismic.both_vertical, "Solve ±kv and govern");
@@ -395,16 +427,12 @@ impl DialogHub {
                         ui.end_row();
                         ui.label("Minimum mα:");
                         ui.add(
-                            egui::DragValue::new(&mut edited.advanced.m_alpha_min)
-                                .speed(0.01)
-                                .range(0.05..=0.5),
+                            project_value(&mut edited.advanced.m_alpha_min, 0.05..=0.5).speed(0.01),
                         );
                         ui.end_row();
                         ui.label("Minimum slip depth [m]:");
                         ui.add(
-                            egui::DragValue::new(&mut edited.advanced.min_depth)
-                                .speed(0.1)
-                                .range(0.0..=50.0),
+                            project_value(&mut edited.advanced.min_depth, 0.0..=50.0).speed(0.1),
                         );
                         ui.end_row();
                     });
@@ -540,24 +568,11 @@ impl DialogHub {
                                 ui.end_row();
 
                                 if mat.model != prev_model {
-                                    match mat.model {
-                                        MaterialModel::Undrained
-                                        | MaterialModel::UndrainedDepth => {
-                                            mat.use_water = false;
-                                        }
-                                        MaterialModel::Shansep => {
-                                            mat.use_water = true;
-                                        }
-                                        _ => {}
-                                    }
+                                    follow_model_change(mat, prev_model);
                                 }
 
                                 ui.label("Unit weight γ [kN/m³]:");
-                                ui.add(
-                                    egui::DragValue::new(&mut mat.gamma)
-                                        .speed(0.1)
-                                        .range(1.0..=35.0),
-                                );
+                                ui.add(project_value(&mut mat.gamma, 1.0..=35.0).speed(0.1));
                                 ui.end_row();
 
                                 ui.label("Use saturated γsat:");
@@ -567,9 +582,7 @@ impl DialogHub {
                                 if mat.use_sat {
                                     ui.label("Saturated γsat [kN/m³]:");
                                     ui.add(
-                                        egui::DragValue::new(&mut mat.gamma_sat)
-                                            .speed(0.1)
-                                            .range(1.0..=35.0),
+                                        project_value(&mut mat.gamma_sat, 1.0..=35.0).speed(0.1),
                                     );
                                     ui.end_row();
                                 }
@@ -603,9 +616,8 @@ impl DialogHub {
                                         };
                                         ui.label(format!("{}:", ui_safe_text(row.label)));
                                         ui.add(
-                                            egui::DragValue::new(val)
+                                            project_value(val, row.min..=row.max)
                                                 .speed(speed)
-                                                .range(row.min..=row.max)
                                                 .max_decimals(row.decimals as usize),
                                         );
                                         ui.end_row();
@@ -644,10 +656,7 @@ impl DialogHub {
                         ui.add_space(4.0);
                         ui.separator();
                         ui.strong("Water & Display");
-                        let uses_water_controls = !matches!(
-                            mat.model,
-                            MaterialModel::Undrained | MaterialModel::UndrainedDepth
-                        );
+                        let uses_water_controls = !ignores_water(mat.model);
                         egui::Grid::new(("mat_water_grid", mat_idx))
                             .num_columns(2)
                             .spacing([10.0, 6.0])
@@ -662,18 +671,12 @@ impl DialogHub {
                                 ui.label("Hu coefficient (0–2):");
                                 ui.add_enabled(
                                     uses_water_controls && mat.use_water,
-                                    egui::DragValue::new(&mut mat.hu)
-                                        .speed(0.05)
-                                        .range(0.0..=2.0),
+                                    project_value(&mut mat.hu, 0.0..=2.0).speed(0.05),
                                 );
                                 ui.end_row();
 
                                 ui.label("Pore pressure B-bar:");
-                                ui.add(
-                                    egui::DragValue::new(&mut mat.bbar)
-                                        .speed(0.05)
-                                        .range(0.0..=1.0),
-                                );
+                                ui.add(project_value(&mut mat.bbar, 0.0..=1.0).speed(0.05));
                                 ui.end_row();
 
                                 ui.label("Excess pore pressure load:");
@@ -768,7 +771,7 @@ impl DialogHub {
                         ui.end_row();
 
                         ui.label("Interior control points:");
-                        ui.add(egui::DragValue::new(&mut s.n_ctrl).range(2..=12));
+                        ui.add(project_value(&mut s.n_ctrl, 2..=12));
                         ui.end_row();
 
                         ui.label("Convex surfaces only:");
@@ -812,7 +815,7 @@ impl DialogHub {
                             ui.add(egui::DragValue::new(&mut fc.yc).speed(0.5));
                             ui.end_row();
                             ui.label("Radius R [m]:");
-                            ui.add(egui::DragValue::new(&mut fc.r).speed(0.5).range(0.5..=1e5));
+                            ui.add(project_value(&mut fc.r, 0.5..=1e5).speed(0.5));
                             ui.end_row();
                         }
                     }
@@ -909,13 +912,13 @@ impl DialogHub {
                                     .num_columns(2)
                                     .show(ui, |ui| {
                                         ui.label("Spacing [m]:");
-                                        ui.add(egui::DragValue::new(&mut st.spacing).speed(0.1).range(0.1..=50.0));
+                                        ui.add(project_value(&mut st.spacing, 0.1..=50.0).speed(0.1));
                                         ui.end_row();
                                         ui.label("Tensile capacity [kN]:");
-                                        ui.add(egui::DragValue::new(&mut st.tensile).speed(5.0).range(0.0..=5000.0));
+                                        ui.add(project_value(&mut st.tensile, 0.0..=5000.0).speed(5.0));
                                         ui.end_row();
                                         ui.label("Bond strength [kN/m]:");
-                                        ui.add(egui::DragValue::new(&mut st.bond_strength).speed(2.0).range(0.0..=2000.0));
+                                        ui.add(project_value(&mut st.bond_strength, 0.0..=2000.0).speed(2.0));
                                         ui.end_row();
                                         ui.label("Application:");
                                         egui::ComboBox::from_id_salt(format!("app_{}", st.name))
@@ -1183,15 +1186,11 @@ impl DialogHub {
             340.0,
         )
         .show(ctx, |ui| {
-            if self.report_opts.project.is_empty() {
-                self.report_opts.project = doc.project.summary.title.clone();
-            }
-            if self.report_opts.author.is_empty() {
-                self.report_opts.author = doc.project.summary.author.clone();
-            }
-            if self.report_opts.company.is_empty() {
-                self.report_opts.company = doc.project.summary.company.clone();
-            }
+            let summary = &doc.project.summary;
+            let (project, author, company) = &mut self.report_summary;
+            follow_summary(&mut self.report_opts.project, project, &summary.title);
+            follow_summary(&mut self.report_opts.author, author, &summary.author);
+            follow_summary(&mut self.report_opts.company, company, &summary.company);
             egui::Grid::new("pdf_export_grid")
                 .num_columns(2)
                 .show(ui, |ui| {
@@ -1383,5 +1382,41 @@ fn format_elapsed(seconds: f64) -> String {
         let minutes = (seconds / 60.0).floor() as u64;
         let rest = seconds - minutes as f64 * 60.0;
         format!("{minutes}m {rest:04.1}s")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leaving_an_undrained_model_turns_water_back_on() {
+        let mut material =
+            MaterialSpec::mohr_coulomb("Soil", 19.0, 20.0, false, 5.0, 30.0, PALETTE[0]);
+        for undrained in [MaterialModel::Undrained, MaterialModel::UndrainedDepth] {
+            material.model = undrained;
+            follow_model_change(&mut material, MaterialModel::MohrCoulomb);
+            assert!(!material.use_water);
+            material.model = MaterialModel::MohrCoulomb;
+            follow_model_change(&mut material, undrained);
+            assert!(material.use_water);
+        }
+
+        // A dry drained material stays dry when it changes to another drained model
+        material.use_water = false;
+        material.model = MaterialModel::HoekBrown;
+        follow_model_change(&mut material, MaterialModel::MohrCoulomb);
+        assert!(!material.use_water);
+    }
+
+    #[test]
+    fn report_fields_follow_the_summary_until_the_user_types_their_own() {
+        let (mut field, mut seen) = (String::new(), String::new());
+        follow_summary(&mut field, &mut seen, "Model A");
+        follow_summary(&mut field, &mut seen, "Model B");
+        assert_eq!(field, "Model B");
+        field = "My title".to_string();
+        follow_summary(&mut field, &mut seen, "Model C");
+        assert_eq!(field, "My title");
     }
 }

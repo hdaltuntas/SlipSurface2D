@@ -6,7 +6,7 @@ use chrono::Local;
 use indexmap::IndexMap;
 use ss2d_core::{LemMethod, NoncircularShape, Point2, Project, SlipSurfaceDef, SurfaceType};
 use ss2d_geometry::{CircularSurface, PolylineSurface, SlipSurface, SlopeGeometry};
-use ss2d_lem::text_report::{fmt_g, format_project_header, is_convex_slices};
+use ss2d_lem::text_report::{fmt_g, format_project_header_and_inputs, is_convex_slices};
 use ss2d_lem::{analyze_surface, SliceOptions, SliceSet, SolverOptions};
 use ss2d_materials::build_materials;
 
@@ -506,41 +506,12 @@ pub fn method_notes(results: &AnalysisResults) -> Vec<String> {
 /// Format the plain-text Information Viewer analysis report.
 pub fn report_text(results: &AnalysisResults) -> String {
     let p = &results.project;
-    let mut lines: Vec<String> = Vec::new();
-    lines.push(format_project_header(p));
-    lines.push(format!(
-        "Analysed at  : {} ({:.1} s)",
-        results.finished_at, results.elapsed_secs
-    ));
-
-    let kv_lines = governing_kv_lines(p, &results.results);
-    if !kv_lines.is_empty() {
-        lines.push(String::new());
-        lines.extend(kv_lines);
-    }
-
-    // Materials table
-    lines.push(String::new());
-    lines.push("Materials".to_string());
-    lines.push("-".repeat(60));
-    for m in &p.materials {
-        let gs = if m.use_sat { m.gamma_sat } else { m.gamma };
-        let mut row = format!(
-            "{:<18} {:<26} γ={}  γsat={}  {}",
-            m.name,
-            m.model.display_name(),
-            fmt_g(m.gamma),
-            fmt_g(gs),
-            ss2d_materials::parameter_text(m)
-        );
-        if m.bbar != 0.0 {
-            row.push_str(&format!("  B-bar={}", fmt_g(m.bbar)));
-        }
-        if m.excess_load {
-            row.push_str("  [loads B-bar soils]");
-        }
-        lines.push(row);
-    }
+    let mut lines = format_project_header_and_inputs(
+        p,
+        &results.finished_at,
+        results.elapsed_secs,
+        &governing_kv_lines(p, &results.results),
+    );
 
     // Results summary
     lines.push(String::new());
