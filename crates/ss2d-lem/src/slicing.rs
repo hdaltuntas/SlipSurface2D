@@ -91,6 +91,10 @@ pub struct SliceSet {
     pub w: Vec<f64>,
     pub u: Vec<f64>,
     pub u_excess: Vec<f64>,
+    /// Hydrostatic water thrust [kN/m] on the soil face at each slice boundary `0..=n`, below the
+    /// water table and between slip surface and ground. Zero without a water table.
+    #[serde(default)]
+    pub face_water: Vec<f64>,
     pub sigma_v_eff: Vec<f64>,
     pub mat_idx: Vec<usize>,
     #[serde(skip)]
@@ -675,6 +679,19 @@ pub fn make_slices(
         opts.ru,
     );
 
+    let face_water: Vec<f64> = xs
+        .iter()
+        .zip(&y_top_bound)
+        .map(|(&x, &yt)| {
+            let Some(yw) = geom.water_y(x).filter(|_| wt.is_some()) else {
+                return 0.0;
+            };
+            let h_bot = (yw - surf.y(x).min(yt)).max(0.0);
+            let h_top = (yw - yt).max(0.0);
+            0.5 * opts.gamma_w * (h_bot * h_bot - h_top * h_top)
+        })
+        .collect();
+
     // 5. Tension crack geometry & hydrostatic water thrust
     let mut crack_hit: Option<TensionCrackHit> = None;
     let mut crack_fx = 0.0;
@@ -820,6 +837,7 @@ pub fn make_slices(
         w,
         u,
         u_excess,
+        face_water,
         sigma_v_eff,
         mat_idx,
         materials: mats_owned,

@@ -161,8 +161,8 @@ When building from source, put the arguments after `--`, for example
 `cargo run --release -p ss2d-cli -- examples/acads_1a.slp.json`.
 
 Batch analysis prints the text report to stdout and messages to stderr, and returns exit code
-0 on success, 1 if the project cannot be loaded or the analysis or the PDF export fails, and 2
-for invalid arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
+0 on success, 1 if the project cannot be loaded, the analysis fails, no method gives a factor of
+safety or the PDF export fails, and 2 for invalid arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
 executable is a GUI program: `--batch` prints to the terminal it was started from, but the
 shell does not wait for a GUI program, so the prompt can come back before the report and the
 exit code is lost. `slipsurface2d-cli` is a console program, so shells wait for it and
@@ -287,6 +287,11 @@ notes) do not. New, Open, Import DXF and window close ask before discarding unsa
   equal-width one, so the result does not depend on the failure direction.
   Slice weights are integrated through all material regions (γ above, γsat below the water
   table).
+- **Interslice forces (Corps of Engineers, Lowe-Karafiath):** the prescribed inclination
+  applies to the effective interslice force, that is the total force less the hydrostatic
+  water thrust on the slice face below the water table. The FS of a submerged slope therefore
+  does not depend on the depth of water above it. Programs that incline the total force give
+  different (usually higher) values when a water table is present.
 - **Non-linear strength:** for curved envelopes the solvers iterate on the effective normal
   stress on each slice base and use the instantaneous (tangent) c and φ.
 - **Admissibility:** solutions with mα < 0.2 (Whitman & Bailey) or a negative mobilised base
@@ -328,10 +333,10 @@ c and φ.
 ## Groundwater, seismic loads and tension cracks
 
 - **Water table:** u = Hu · γw · (water table − base elevation); Hu and whether the water
-  acts are set per material. Ponded water above the ground is added to the slice weight
-  as a vertical load only; the horizontal component of the water pressure on a sloping
-  submerged ground surface is not modelled. Where that thrust matters (a submerged toe,
-  a reservoir drawdown), model it explicitly with a surface-normal distributed load.
+  acts are set per material. Where the water table lies above the ground, the ponded water
+  acts on the submerged ground surface as a hydrostatic pressure normal to it, with both its
+  vertical and its horizontal component. Do not add a distributed load for the same water:
+  it would be counted twice and the FS would be too high.
 - **Ru coefficient:** u = Ru · σv (total vertical stress at the base).
 - **Excess pore pressure (B-bar):** for fills placed quickly on soft ground. Give the
   foundation soil a B-bar (Material Properties → Water Parameters) and tick "Weight of

@@ -3978,6 +3978,7 @@ dependencies = [
  "ss2d-core",
  "ss2d-optimizer",
  "ss2d-report",
+ "tempfile",
 ]
 
 [[package]]

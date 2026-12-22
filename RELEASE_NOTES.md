@@ -1,3 +1,15 @@
+# Unreleased
+
+- **Corps of Engineers #1 / #2 and Lowe-Karafiath with a water table:** the interslice
+  inclination now applies to the effective interslice force. It was applied to the total force,
+  including the water thrust, which overestimated the FS of submerged slopes (about twice the
+  correct value in a fully submerged example). FS values of these three methods change for every
+  model with a water table above the slip surface; re-run such analyses.
+- Documentation: ponded water already acts with its horizontal component. The README advised
+  adding a surface-normal load for it, which counted the water twice; remove such loads.
+- Renaming a material keeps its region assignments; deleting one removes them and says so.
+- Batch analysis returns exit code 1 when no method gives a factor of safety.
+
 # SlipSurface2D 0.1.1
 
 - The console executable `slipsurface2d-cli` is now a separate, lightweight program that does

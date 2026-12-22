@@ -2,7 +2,8 @@ use ss2d_core::{
     examples::{
         acads_1a_project, acads_1b_project, acads_1c_project, acads_1d_project, acads_2b_project,
     },
-    LemMethod, Load, LoadOrientation, Point2, SupportKind, SupportPlacement, SupportType,
+    FailureDirection, LemMethod, Load, LoadOrientation, Point2, SupportKind, SupportPlacement,
+    SupportType,
 };
 use ss2d_geometry::{CircularSurface, PolylineSurface, SlopeGeometry};
 use ss2d_lem::{analyze_surface, SliceOptions, SolverOptions};
@@ -238,4 +239,67 @@ fn loads_and_supports_affect_fos_with_correct_sign() {
         &solver,
     );
     assert!(r_poly.ok(), "GLE polyline failed: {}", r_poly.message);
+}
+
+/// FS of a fixed circle in the ACADS 1(a) slope (crest 10 m, toe 0 m, c = 10 kPa).
+fn submerged_fos(m: LemMethod, water_level: Option<f64>, mirrored: bool) -> f64 {
+    let mut p = acads_1a_project();
+    p.materials[0].c = 10.0;
+    let mut xc = 27.0;
+    if let Some(wl) = water_level {
+        p.water_table = Some(vec![Point2::new(0.0, wl), Point2::new(60.0, wl)]);
+    } else {
+        // Equivalent dry slope with the buoyant unit weight
+        p.materials[0].gamma -= p.groundwater.gamma_w;
+        p.materials[0].gamma_sat -= p.groundwater.gamma_w;
+    }
+    if mirrored {
+        p.external = p
+            .external
+            .iter()
+            .rev()
+            .map(|q| Point2::new(60.0 - q.x, q.y))
+            .collect();
+        p.general.failure_direction = FailureDirection::LeftToRight;
+        xc = 60.0 - xc;
+    }
+    let geom = SlopeGeometry::from_project(&p).unwrap();
+    let mats = build_materials(&p).unwrap();
+    let sopts = SliceOptions::from_project(&p, &geom).unwrap();
+    let solver = SolverOptions {
+        tol: 1e-8,
+        ..SolverOptions::from_project(&p)
+    };
+    let circ = CircularSurface::new(xc, 24.0, 24.8).unwrap();
+    let (res, _) = analyze_surface(&geom, &circ, &mats, m, &sopts, &solver);
+    assert!(res.ok(), "{m:?} at {water_level:?}: {}", res.message);
+    res.fos
+}
+
+/// Water above a fully submerged slope adds no driving or resisting force, so the FS must equal
+/// that of the dry slope with buoyant unit weight at any water depth. Ordinary is left out: its
+/// base normal force neglects the interslice forces and does depend on the water depth.
+#[test]
+fn submerged_slope_matches_buoyant_weight_at_any_water_depth() {
+    for m in [
+        LemMethod::Bishop,
+        LemMethod::JanbuSimplified,
+        LemMethod::JanbuCorrected,
+        LemMethod::Corps1,
+        LemMethod::Corps2,
+        LemMethod::LoweKarafiath,
+        LemMethod::Spencer,
+        LemMethod::Gle,
+    ] {
+        let buoyant = submerged_fos(m, None, false);
+        for wl in [10.0, 12.0, 15.0, 20.0, 40.0] {
+            for mirrored in [false, true] {
+                let fos = submerged_fos(m, Some(wl), mirrored);
+                assert!(
+                    (fos - buoyant).abs() < 0.01 * buoyant,
+                    "{m:?} water level {wl}, mirrored {mirrored}: {fos}, buoyant {buoyant}"
+                );
+            }
+        }
+    }
 }
