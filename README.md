@@ -1,6 +1,6 @@
 # SlipSurface2D
 
-**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 0.1.1**
+**2D limit equilibrium slope stability analysis with a desktop CAD interface — version 0.1.2**
 
 [Release notes](RELEASE_NOTES.md) — SlipSurface2D, written in Rust.
 
@@ -21,7 +21,7 @@ Windows, Linux and macOS as a single executable, `slipsurface2d`; the published 
 binaries cover Windows and Linux. GitHub Actions checks and tests the whole Cargo workspace on
 Ubuntu and Windows.
 
-> **Status.** SlipSurface2D 0.1.1 is an early release. The calculation engine, project
+> **Status.** SlipSurface2D 0.1.2 is an early release. The calculation engine, project
 > files, DXF exchange, scripting and PDF report are complete; the desktop GUI is still being
 > completed. Drawing notes/shapes can be created, selected, moved, deleted and text notes edited;
 > some other visual tools described below are still being completed.
