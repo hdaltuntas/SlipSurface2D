@@ -1,4 +1,4 @@
-# Unreleased
+# SlipSurface2D 0.1.2
 
 - **Corps of Engineers #1 / #2 and Lowe-Karafiath with a water table:** the interslice
   inclination now applies to the effective interslice force. It was applied to the total force,
@@ -20,13 +20,14 @@
   adding a surface-normal load for it, which counted the water twice; remove such loads.
 - Renaming a material keeps its region assignments; deleting one removes them and says so.
 - Batch analysis returns exit code 1 when no method gives a factor of safety.
-- The default solver tolerance is 0.0001 (was 0.005), so the third decimal of the FS is
-  reliable. Saved projects keep their own value (*Project Settings → Methods*).
+- The default solver tolerance is 0.0001 (was 0.005), so it no longer affects the third
+  decimal of the FS in circular searches. Non-circular searches can still vary by a few
+  thousandths or more. Saved projects keep their own value (*Project Settings → Methods*).
 - Slope limits apply to the ground end of the uncut surface, so a narrow crest range no longer
   rejects every surface that a tension crack cuts.
 - The ends of material boundaries are joined to the external boundary over at most 0.2 m (was
-  0.2 % of the model size, 1 m in a 500 m model). Models larger than 100 m that relied on a larger gap now show a
-  warning; extend those boundaries.
+  0.2 % of the model size, 1 m in a 500 m model). Models larger than 100 m that
+  relied on a larger gap now show a warning; extend those boundaries.
 - A note tells when the critical surface touches the model base.
 - Opening the Water or Crack tab of the coordinate table no longer changes the project.
 - `slipsurface2d` reports a project file that cannot be opened, and rejects `--pdf` without
