@@ -11,3 +11,6 @@ description = "Headless batch analysis and PDF export workflow for SlipSurface2D
 ss2d-core.workspace = true
 ss2d-optimizer.workspace = true
 ss2d-report.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

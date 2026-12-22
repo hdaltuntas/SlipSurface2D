@@ -24,6 +24,8 @@ pub struct Document {
     clean_index: Option<usize>,
     current_index: usize,
     revision: u64,
+    /// True while further edits with the same label extend the last undo step.
+    group_open: bool,
 }
 
 impl Document {
@@ -36,6 +38,7 @@ impl Document {
             clean_index: Some(0),
             current_index: 0,
             revision: 0,
+            group_open: false,
         }
     }
 
@@ -46,6 +49,7 @@ impl Document {
         self.redo_stack.clear();
         self.clean_index = Some(0);
         self.current_index = 0;
+        self.group_open = false;
         self.revision = self.revision.wrapping_add(1);
     }
 
@@ -64,9 +68,20 @@ impl Document {
 
     pub fn mark_clean(&mut self) {
         self.clean_index = Some(self.current_index);
+        self.group_open = false;
     }
 
-    /// Apply `edit_fn` to a clone of `project` as one undoable step; returns `true` if modified.
+    /// End the current undo step: the next edit starts a new one.
+    ///
+    /// The application calls this whenever a user gesture ends (mouse released, another field
+    /// focused). Edits with the same label within one gesture, such as every frame of a value
+    /// drag or every key of a typed name, make up one undo step.
+    pub fn end_edit_group(&mut self) {
+        self.group_open = false;
+    }
+
+    /// Apply `edit_fn` to a clone of `project` as one undoable step, or as part of the previous
+    /// one (see `end_edit_group`); returns `true` if modified.
     pub fn edit(&mut self, label: impl Into<String>, edit_fn: impl FnOnce(&mut Project)) -> bool {
         let before = self.project.clone();
         let mut candidate = before.clone();
@@ -76,6 +91,21 @@ impl Document {
         }
         self.project = candidate.clone();
         self.redo_stack.clear();
+        self.revision = self.revision.wrapping_add(1);
+        let label = label.into();
+        if self.group_open {
+            if let Some(last) = self.undo_stack.back_mut().filter(|e| e.label == label) {
+                last.after = candidate;
+                if last.after == last.before {
+                    // Back at the start of the gesture: nothing is left to undo
+                    self.undo_stack.pop_back();
+                    self.current_index = self.current_index.saturating_sub(1);
+                    self.group_open = false;
+                }
+                return true;
+            }
+        }
+        self.group_open = true;
         // A clean snapshot beyond `current_index` lived in the discarded redo branch. Indices no
         // longer identify that saved state, so forget it instead of letting a new edit at the same
         // index masquerade as clean.
@@ -89,11 +119,10 @@ impl Document {
             self.current_index += 1;
         }
         self.undo_stack.push_back(UndoEntry {
-            label: label.into(),
+            label,
             before,
             after: candidate,
         });
-        self.revision = self.revision.wrapping_add(1);
         true
     }
 
@@ -107,6 +136,7 @@ impl Document {
 
     pub fn undo(&mut self) -> Option<&str> {
         let entry = self.undo_stack.pop_back()?;
+        self.group_open = false;
         self.project = entry.before.clone();
         self.current_index = self.current_index.saturating_sub(1);
         self.redo_stack.push(entry);
@@ -116,6 +146,7 @@ impl Document {
 
     pub fn redo(&mut self) -> Option<&str> {
         let entry = self.redo_stack.pop()?;
+        self.group_open = false;
         self.project = entry.after.clone();
         self.current_index += 1;
         self.undo_stack.push_back(entry);
@@ -140,6 +171,50 @@ mod tests {
         assert!(doc.edit("edit", |p| p.summary.title = "edited".to_string()));
         assert!(doc.is_dirty());
         doc.mark_clean();
+        assert!(!doc.is_dirty());
+    }
+
+    #[test]
+    fn edits_of_one_gesture_are_one_undo_step() {
+        let mut doc = renamed_document();
+        let start = doc.project.summary.title.clone();
+        for i in 0..3 * MAX_UNDO_STEPS {
+            doc.edit("drag", |p| p.summary.title = format!("a{i}"));
+        }
+        doc.end_edit_group();
+        doc.edit("drag", |p| p.summary.title = "b".to_string());
+        doc.undo();
+        assert_eq!(
+            doc.project.summary.title,
+            format!("a{}", 3 * MAX_UNDO_STEPS - 1)
+        );
+        doc.undo();
+        assert_eq!(doc.project.summary.title, start);
+        assert!(!doc.can_undo());
+        assert!(!doc.is_dirty());
+    }
+
+    #[test]
+    fn a_gesture_that_returns_to_its_start_leaves_no_undo_step() {
+        let mut doc = renamed_document();
+        let start = doc.project.summary.title.clone();
+        doc.edit("drag", |p| p.summary.title = "x".to_string());
+        doc.edit("drag", |p| p.summary.title.clone_from(&start));
+        assert!(!doc.can_undo());
+        assert!(!doc.is_dirty());
+    }
+
+    #[test]
+    fn saving_or_another_label_starts_a_new_undo_step() {
+        let mut doc = renamed_document();
+        doc.edit("one", |p| p.summary.title = "1".to_string());
+        doc.mark_clean();
+        doc.edit("one", |p| p.summary.title = "2".to_string());
+        assert!(doc.is_dirty());
+        doc.edit("two", |p| p.summary.title = "3".to_string());
+        doc.undo();
+        assert_eq!(doc.project.summary.title, "2");
+        doc.undo();
         assert!(!doc.is_dirty());
     }
 

@@ -423,7 +423,7 @@ fn build_cover_page(
             };
             (
                 format!("{:.3}", gres.fos),
-                gm.display_name().to_string(),
+                format!("{} ({})", gm.display_name(), results.governing_basis()),
                 badge.0,
                 badge.1,
             )
@@ -465,13 +465,18 @@ fn build_cover_page(
         color: badge_color,
     });
 
-    let m_w = fonts.measure_line(FontStyle::SemiBold, &method_str, 9.5);
+    // Long method names with their basis must stay inside the card
+    let m_size = {
+        let w = fonts.measure_line(FontStyle::SemiBold, &method_str, 9.5);
+        9.5 * ((right_w - 12.0) / w.max(1.0)).min(1.0)
+    };
+    let m_w = fonts.measure_line(FontStyle::SemiBold, &method_str, m_size);
     page.ops.push(DrawOp::TextLine {
         x: rx + 0.5 * (right_w - m_w),
         baseline_y: y + 80.0,
         text: method_str,
         style: FontStyle::SemiBold,
-        size_pt: 9.5,
+        size_pt: m_size,
         color: Rgb::NAVY_DARK,
     });
 
@@ -796,8 +801,9 @@ fn build_body_sections(
             ));
             spans.push(TextSpan::colored_bold(format!("{:.3}", gres.fos), fs_col));
             spans.push(TextSpan::regular(format!(
-                " obtained by {} (",
-                gm.display_name()
+                " obtained by {}, {} (",
+                gm.display_name(),
+                results.governing_basis()
             )));
             spans.push(TextSpan::regular(format!(
                 "{}). ",

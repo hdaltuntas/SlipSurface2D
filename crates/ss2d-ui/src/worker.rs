@@ -1,6 +1,7 @@
 //! Background analysis worker thread with live progress telemetry and cooperative cancellation
 //!.
 
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -84,16 +85,41 @@ impl AnalysisWorker {
                 cancelled.load(Ordering::Acquire)
             };
 
-            let outcome = match run_analysis(&project, Some(&mut cb)) {
+            let outcome = catch_panic(|| match run_analysis(&project, Some(&mut cb)) {
                 Ok(res) => Ok(res),
                 Err(OptimizerError::Cancelled) => Err("Analysis cancelled by user.".to_string()),
                 Err(err) => Err(err.to_string()),
-            };
+            });
 
             *finished_slot.lock() = Some(outcome);
             *started_slot.lock() = None;
             running.store(false, Ordering::Release);
             ctx.request_repaint();
         });
+    }
+}
+
+/// Turn a panic in `job` into an error, so that a failed analysis ends the job instead of leaving
+/// the application in the "computing" state.
+fn catch_panic<T>(job: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(job)).unwrap_or_else(|payload| {
+        let detail = payload
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| payload.downcast_ref::<&str>().copied())
+            .unwrap_or("no details");
+        Err(format!("internal error ({detail})"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panicking_job_is_reported_as_an_error() {
+        let err = catch_panic::<()>(|| panic!("boom {}", 1)).unwrap_err();
+        assert!(err.contains("boom 1"), "{err}");
+        assert_eq!(catch_panic(|| Ok(3)), Ok(3));
     }
 }

@@ -200,6 +200,49 @@ impl Project {
         Ok(v)
     }
 
+    /// Rename material `index` and update every region assignment that refers to it.
+    ///
+    /// Empty names and names of other materials are rejected and leave the project unchanged:
+    /// assignments refer to materials by name, so a shared name would merge them for good.
+    pub fn rename_material(&mut self, index: usize, new_name: &str) -> Result<()> {
+        if new_name.trim().is_empty() {
+            return Err(CoreError::validation("A material name is required."));
+        }
+        let taken = |(i, m): (usize, &MaterialSpec)| i != index && m.name == new_name;
+        if self.materials.iter().enumerate().any(taken) {
+            return Err(CoreError::validation("Material names must be unique."));
+        }
+        let Some(material) = self.materials.get_mut(index) else {
+            return Err(CoreError::validation("The material does not exist."));
+        };
+        let old_name = std::mem::replace(&mut material.name, new_name.to_string());
+        // With a duplicated old name, the assignments stay with the material that keeps it.
+        if self.material(&old_name).is_some() {
+            return Ok(());
+        }
+        for a in &mut self.assignments {
+            if a.material == old_name {
+                a.material = new_name.to_string();
+            }
+        }
+        Ok(())
+    }
+
+    /// Delete material `index` with its region assignments; returns how many were removed.
+    /// Regions left without an assignment use the first material.
+    pub fn remove_material(&mut self, index: usize) -> usize {
+        if index >= self.materials.len() {
+            return 0;
+        }
+        let name = self.materials.remove(index).name;
+        if self.material(&name).is_some() {
+            return 0;
+        }
+        let before = self.assignments.len();
+        self.assignments.retain(|a| a.material != name);
+        before - self.assignments.len()
+    }
+
     /// Structural integrity checks run immediately on file load.
     pub fn validate_structure(&self) -> Result<()> {
         if !self.external.iter().all(|p| p.is_finite()) {
@@ -286,6 +329,14 @@ impl Project {
         }
         if self.seismic.kh < 0.0 || !(-1.0..=1.0).contains(&self.seismic.kv) {
             return Err(CoreError::validation("kh ≥ 0 and −1 ≤ kv ≤ 1 required."));
+        }
+        if let Some(m) = self.methods.governing {
+            if !self.methods.methods.contains(&m) {
+                return Err(CoreError::validation(format!(
+                    "The governing method '{}' is not among the selected methods.",
+                    m.display_name()
+                )));
+            }
         }
         if self.methods.tolerance <= 0.0 {
             return Err(CoreError::validation("Solver tolerance must be positive."));

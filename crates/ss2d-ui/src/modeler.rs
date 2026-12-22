@@ -3,9 +3,11 @@
 
 use eframe::egui;
 use ss2d_core::MaterialAssignment;
+use ss2d_geometry::SlopeGeometry;
 
 use crate::cad::{
     parse_coord_input, parse_hex_color, show_cad_canvas, CadState, CadTool, CanvasAction,
+    NO_SUPPORT_TYPE,
 };
 use crate::document::Document;
 use crate::theme::ui_safe_text;
@@ -51,6 +53,27 @@ pub fn show_modeler(
                     cad.tool = t;
                     cad.draft_pts.clear();
                     *status_message = format!("Active tool: {}", t.label());
+                }
+            }
+
+            if cad.tool == CadTool::DrawSupport {
+                let types = &doc.project.support_types;
+                if types.is_empty() {
+                    ui.small(NO_SUPPORT_TYPE);
+                } else {
+                    cad.active_support_type_idx = cad.active_support_type_idx.min(types.len() - 1);
+                    egui::ComboBox::from_id_salt("active_support_type_cb")
+                        .width(124.0)
+                        .selected_text(types[cad.active_support_type_idx].name.as_str())
+                        .show_ui(ui, |ui| {
+                            for (idx, t) in types.iter().enumerate() {
+                                ui.selectable_value(
+                                    &mut cad.active_support_type_idx,
+                                    idx,
+                                    t.name.as_str(),
+                                );
+                            }
+                        });
                 }
             }
 
@@ -170,6 +193,20 @@ pub fn show_modeler(
                         format!("Warning: {err}"),
                     );
                 }
+            }
+            let revision = doc.revision();
+            if cad
+                .geometry_warnings
+                .as_ref()
+                .is_none_or(|(r, _)| *r != revision)
+            {
+                let warnings = SlopeGeometry::from_project(&doc.project)
+                    .map(|g| g.warnings)
+                    .unwrap_or_default();
+                cad.geometry_warnings = Some((revision, warnings));
+            }
+            for warning in cad.geometry_warnings.iter().flat_map(|(_, w)| w) {
+                ui.colored_label(egui::Color32::from_rgb(0xb4, 0x53, 0x09), warning);
             }
         });
 

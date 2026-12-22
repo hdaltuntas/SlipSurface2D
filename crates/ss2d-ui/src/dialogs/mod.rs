@@ -56,6 +56,8 @@ pub struct DialogHub {
 
     settings_tab: SettingsTab,
     selected_material: usize,
+    /// Name being typed that cannot be applied yet (empty or already used).
+    material_name_draft: Option<(usize, String)>,
     loads_tab: LoadsTab,
     coord_target: CoordTarget,
     new_coord_x: f64,
@@ -93,6 +95,7 @@ impl Default for DialogHub {
             report_export_open: false,
             settings_tab: SettingsTab::General,
             selected_material: 0,
+            material_name_draft: None,
             loads_tab: LoadsTab::ExternalLoads,
             coord_target: CoordTarget::External,
             new_coord_x: 0.0,
@@ -150,7 +153,7 @@ impl DialogHub {
         status_message: &mut String,
     ) {
         self.show_project_settings(ctx, doc);
-        self.show_materials(ctx, doc);
+        self.show_materials(ctx, doc, status_message);
         self.show_surface_options(ctx, doc);
         self.show_loads_supports(ctx, doc);
         self.show_coord_table(ctx, doc);
@@ -256,6 +259,34 @@ impl DialogHub {
                             }
                         }
                     }
+                    if edited
+                        .methods
+                        .governing
+                        .is_some_and(|g| !edited.methods.methods.contains(&g))
+                    {
+                        edited.methods.governing = None;
+                    }
+                    ui.horizontal(|ui| {
+                        const LOWEST: &str = "Lowest of all methods";
+                        ui.label("Governing FS:");
+                        egui::ComboBox::from_id_salt("governing_method_cb")
+                            .selected_text(
+                                edited
+                                    .methods
+                                    .governing
+                                    .map_or(LOWEST, |m| m.display_name()),
+                            )
+                            .show_ui(ui, |ui| {
+                                ui.selectable_value(&mut edited.methods.governing, None, LOWEST);
+                                for m in edited.methods.methods.clone() {
+                                    ui.selectable_value(
+                                        &mut edited.methods.governing,
+                                        Some(m),
+                                        m.display_name(),
+                                    );
+                                }
+                            });
+                    });
                     ui.separator();
                     egui::Grid::new("methods_num_grid")
                         .num_columns(2)
@@ -385,7 +416,12 @@ impl DialogHub {
         self.project_settings_open = open;
     }
 
-    fn show_materials(&mut self, ctx: &egui::Context, doc: &mut Document) {
+    fn show_materials(
+        &mut self,
+        ctx: &egui::Context,
+        doc: &mut Document,
+        status_message: &mut String,
+    ) {
         if !self.materials_open {
             return;
         }
@@ -400,6 +436,7 @@ impl DialogHub {
             if self.selected_material >= edited.materials.len() {
                 self.selected_material = edited.materials.len() - 1;
             }
+            let mut rename_to = None;
 
             ui.horizontal_top(|ui| {
                 // Left material list
@@ -420,7 +457,15 @@ impl DialogHub {
                     ui.separator();
                     ui.horizontal(|ui| {
                         if ui.button("+ Add").clicked() {
-                            let n = edited.materials.len() + 1;
+                            // After a deletion, the next number can already be in use
+                            let mut n = edited.materials.len() + 1;
+                            while edited
+                                .materials
+                                .iter()
+                                .any(|m| m.name == format!("Soil {n}"))
+                            {
+                                n += 1;
+                            }
                             let col = PALETTE[(n - 1) % PALETTE.len()];
                             edited.materials.push(MaterialSpec::mohr_coulomb(
                                 format!("Soil {n}"),
@@ -434,7 +479,18 @@ impl DialogHub {
                             self.selected_material = edited.materials.len() - 1;
                         }
                         if edited.materials.len() > 1 && ui.button("Delete").clicked() {
-                            edited.materials.remove(self.selected_material);
+                            let name = edited.materials[self.selected_material].name.clone();
+                            let removed = edited.remove_material(self.selected_material);
+                            self.material_name_draft = None;
+                            *status_message = if removed > 0 {
+                                format!(
+                                    "Deleted '{name}' and {removed} region assignment(s). \
+                                     Unassigned regions now use '{}'; check the model.",
+                                    edited.materials[0].name
+                                )
+                            } else {
+                                format!("Deleted material '{name}'.")
+                            };
                             if self.selected_material >= edited.materials.len() {
                                 self.selected_material = edited.materials.len() - 1;
                             }
@@ -454,9 +510,16 @@ impl DialogHub {
                             .spacing([10.0, 6.0])
                             .show(ui, |ui| {
                                 ui.label("Name:");
-                                ui.add(
-                                    egui::TextEdit::singleline(&mut mat.name).desired_width(210.0),
+                                let mut name = match self.material_name_draft.take() {
+                                    Some((idx, draft)) if idx == mat_idx => draft,
+                                    _ => mat.name.clone(),
+                                };
+                                let resp = ui.add(
+                                    egui::TextEdit::singleline(&mut name).desired_width(210.0),
                                 );
+                                if name != mat.name {
+                                    rename_to = Some((name, !resp.lost_focus()));
+                                }
                                 ui.end_row();
 
                                 ui.label("Strength model:");
@@ -632,6 +695,15 @@ impl DialogHub {
                     });
                 }
             });
+
+            if let Some((name, still_typing)) = rename_to {
+                if let Err(err) = edited.rename_material(self.selected_material, &name) {
+                    ui.colored_label(egui::Color32::from_rgb(0xb9, 0x1c, 0x1c), err.to_string());
+                    if still_typing {
+                        self.material_name_draft = Some((self.selected_material, name));
+                    }
+                }
+            }
 
             if edited != doc.project {
                 doc.edit("Edit Materials", |p| *p = edited);

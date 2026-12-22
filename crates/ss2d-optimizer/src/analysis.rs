@@ -29,13 +29,28 @@ pub struct AnalysisResults {
 }
 
 impl AnalysisResults {
-    /// Governing `(method, result)` with the lowest converged positive Factor of Safety.
+    /// Governing `(method, result)`: the method chosen in `settings.methods.governing`, or the
+    /// lowest converged Factor of Safety of all methods when none is chosen. `None` if the chosen
+    /// method has no result; another method is never substituted for it.
     pub fn global_minimum(&self) -> Option<(LemMethod, &SearchResult)> {
+        let chosen = self.project.methods.governing;
         self.results
             .iter()
-            .filter(|(_, r)| r.lem.ok() && r.fos.is_finite())
+            .filter(|(m, r)| chosen.is_none_or(|c| c == **m) && r.lem.ok() && r.fos.is_finite())
             .min_by(|(_, a), (_, b)| a.fos.total_cmp(&b.fos))
             .map(|(m, r)| (*m, r))
+    }
+
+    /// How the governing method was picked, e.g. `"lowest of 3 methods"`.
+    pub fn governing_basis(&self) -> String {
+        let n = self.results.len();
+        if self.project.methods.governing.is_some() {
+            "selected governing method".to_string()
+        } else if n == 1 {
+            "only method".to_string()
+        } else {
+            format!("lowest of {n} methods")
+        }
     }
 }
 
@@ -424,6 +439,7 @@ pub fn is_convex_surface(res: &SearchResult, tol_deg: f64) -> bool {
 pub fn method_notes(results: &AnalysisResults) -> Vec<String> {
     let mut notes = Vec::new();
     let p = &results.project;
+    notes.extend(results.geometry.warnings.iter().cloned());
     for (method, warning) in &results.warnings {
         notes.push(format!(
             "{}: one seismic direction did not produce an admissible result ({}); the other direction is reported.",
@@ -629,9 +645,21 @@ pub fn report_text(results: &AnalysisResults) -> String {
     if let Some((gm, gr)) = results.global_minimum() {
         lines.push(String::new());
         lines.push(format!(
-            "Global minimum: {} FS = {:.3}",
+            "{}: {} FS = {:.3} ({})",
+            if p.methods.governing.is_some() {
+                "Governing"
+            } else {
+                "Global minimum"
+            },
             gm.display_name(),
-            gr.fos
+            gr.fos,
+            results.governing_basis()
+        ));
+    } else if let Some(m) = p.methods.governing {
+        lines.push(String::new());
+        lines.push(format!(
+            "Governing: the selected method, {}, gave no factor of safety.",
+            m.display_name()
         ));
     }
 

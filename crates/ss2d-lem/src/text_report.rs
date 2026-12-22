@@ -11,7 +11,7 @@ pub fn fmt_g(v: f64) -> String {
         return v.to_string();
     }
     let a = v.abs();
-    if a != 0.0 && (a < 1e-4 || a >= 1e6) {
+    if a != 0.0 && !(1e-4..1e6).contains(&a) {
         return format!("{v:e}");
     }
     let s = format!("{v:.6}");

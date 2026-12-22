@@ -13,6 +13,10 @@ use ss2d_geometry::{
 };
 use ss2d_optimizer::{AnalysisResults, FsContourGrid};
 
+/// Shown when a support is drawn before any support type exists.
+pub const NO_SUPPORT_TYPE: &str =
+    "Define a support type first (Loads & Supports, Support Types tab).";
+
 /// Active CAD interaction tool in Modeler mode.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum CadTool {
@@ -151,6 +155,8 @@ pub struct CadState {
     pub hover_world: Option<Point2>,
     pub active_material_idx: usize,
     pub active_support_type_idx: usize,
+    /// Geometry warnings for the document revision they were computed for.
+    pub geometry_warnings: Option<(u64, Vec<String>)>,
     pub selected_slice: Option<usize>,
     pub selected_item: Option<DocItem>,
     pub note_drag: Option<NoteDrag>,
@@ -178,6 +184,7 @@ impl Default for CadState {
             hover_world: None,
             active_material_idx: 0,
             active_support_type_idx: 0,
+            geometry_warnings: None,
             selected_slice: None,
             selected_item: None,
             note_drag: None,
@@ -619,19 +626,25 @@ pub fn show_cad_canvas(
                             }
                         }
                         CadTool::DrawSupport => {
-                            cad.draft_pts.push(snapped);
-                            if cad.draft_pts.len() >= 2 {
-                                let a = cad.draft_pts[0];
-                                let b = cad.draft_pts[1];
-                                cad.draft_pts.clear();
-                                let st_name = project
-                                    .support_types
-                                    .get(cad.active_support_type_idx)
-                                    .map(|t| t.name.clone())
-                                    .unwrap_or_else(|| "Support 1".to_string());
-                                action = Some(CanvasAction::AddSupport(SupportPlacement::new(
-                                    a, b, st_name,
-                                )));
+                            let support_type = project
+                                .support_types
+                                .get(cad.active_support_type_idx)
+                                .or_else(|| project.support_types.first());
+                            if let Some(support_type) = support_type {
+                                cad.draft_pts.push(snapped);
+                                if cad.draft_pts.len() >= 2 {
+                                    let a = cad.draft_pts[0];
+                                    let b = cad.draft_pts[1];
+                                    cad.draft_pts.clear();
+                                    action = Some(CanvasAction::AddSupport(SupportPlacement::new(
+                                        a,
+                                        b,
+                                        support_type.name.clone(),
+                                    )));
+                                }
+                            } else {
+                                action =
+                                    Some(CanvasAction::StatusMessage(NO_SUPPORT_TYPE.to_string()));
                             }
                         }
                         t if t.is_polyline_tool() => {

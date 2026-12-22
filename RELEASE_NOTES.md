@@ -1,3 +1,26 @@
+# Unreleased
+
+- **Corps of Engineers #1 / #2 and Lowe-Karafiath with a water table:** the interslice
+  inclination now applies to the effective interslice force. It was applied to the total force,
+  including the water thrust, which overestimated the FS of submerged slopes (about twice the
+  correct value in a fully submerged example). FS values of these three methods change for every
+  model with a water table above the slip surface; re-run such analyses.
+- **Ordinary / Fellenius with water:** the FS of a submerged slope no longer depends on the
+  water depth. FS values change for circles with ponded water, and for non-circular surfaces
+  with any water table.
+- The governing FS can be taken from one chosen method instead of the lowest of all methods
+  (*Project Settings → Methods*); reports state how it was picked.
+- Regions without a material assignment, which take the first material, are now reported in the
+  Modeler, the text report and the PDF.
+- DXF import shows its warnings and the size of the imported model, and can be undone.
+- Supports can only be drawn once a support type exists; the type is selectable.
+- Dragging a value or typing in a field is one undo step.
+- An internal error in the analysis is reported instead of leaving the program computing.
+- Documentation: ponded water already acts with its horizontal component. The README advised
+  adding a surface-normal load for it, which counted the water twice; remove such loads.
+- Renaming a material keeps its region assignments; deleting one removes them and says so.
+- Batch analysis returns exit code 1 when no method gives a factor of safety.
+
 # SlipSurface2D 0.1.1
 
 - The console executable `slipsurface2d-cli` is now a separate, lightweight program that does

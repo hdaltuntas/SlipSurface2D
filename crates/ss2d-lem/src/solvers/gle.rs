@@ -85,6 +85,9 @@ struct Frame {
     qx_p: Vec<f64>,
     qy_p: Vec<f64>,
     m_p: Vec<f64>,
+    /// Water thrust excluded from the interslice shear relation, `X = a (E - face_water)`.
+    /// All zero (total-force relation) unless `use_effective_interslice` is called.
+    face_water: Vec<f64>,
     scale_f: f64,
     scale_m: f64,
 }
@@ -194,9 +197,31 @@ impl Frame {
             qx_p,
             qy_p,
             m_p,
+            face_water: vec![0.0; n + 1],
             scale_f,
             scale_m,
         }
+    }
+
+    /// Apply the interslice inclination to the effective interslice force `E - face_water`.
+    ///
+    /// A prescribed inclination on the total force would also incline the water thrust, so the FS
+    /// of a submerged slope would grow with the depth of water above it. No interslice shear acts
+    /// at the two ends of the sliding mass, so they keep a zero thrust.
+    fn use_effective_interslice(&mut self, s: &SliceSet) {
+        let n = self.b.len();
+        if s.face_water.len() != n + 1 {
+            return;
+        }
+        for i in 1..n {
+            self.face_water[i] = s.face_water[if self.flip { n - i } else { i }];
+        }
+    }
+
+    /// Interslice shear at boundary `i` in the solving frame.
+    #[inline]
+    fn interslice_shear(&self, i: usize, a: f64, e: f64) -> f64 {
+        a * (e - self.face_water[i])
     }
 
     fn ground_slope_at_boundaries(&self) -> Vec<f64> {
@@ -217,8 +242,8 @@ impl Frame {
             let mut grad = vec![0.0; n];
             grad[0] = (self.ytop[1] - self.ytop[0]) / (self.xm[1] - self.xm[0]);
             grad[n - 1] = (self.ytop[n - 1] - self.ytop[n - 2]) / (self.xm[n - 1] - self.xm[n - 2]);
-            for i in 1..n - 1 {
-                grad[i] = (self.ytop[i + 1] - self.ytop[i - 1]) / (self.xm[i + 1] - self.xm[i - 1]);
+            for (i, g) in grad.iter_mut().enumerate().take(n - 1).skip(1) {
+                *g = (self.ytop[i + 1] - self.ytop[i - 1]) / (self.xm[i + 1] - self.xm[i - 1]);
             }
             grad
         } else {
@@ -273,7 +298,8 @@ fn state(
         let k_i = tp[i] * cos_i / fos - sin_i;
         let al_i = a_coeffs[i];
         let ar_i = if i + 1 == n { 0.0 } else { a_coeffs[i + 1] };
-        let p0_i = (v_i - u_i * cos_i - c[i] * l_i * sin_i / fos) / ma_i;
+        let x_water = ar_i * fr.face_water[i + 1] - al_i * fr.face_water[i];
+        let p0_i = (v_i + x_water - u_i * cos_i - c[i] * l_i * sin_i / fos) / ma_i;
         let den_i = 1.0 + k_i * ar_i / ma_i;
         let a_i = (1.0 + k_i * al_i / ma_i) / den_i;
         let b_i = (-u_i * sin_i + c[i] * l_i * cos_i / fos + k_i * p0_i + hx_i) / den_i;
@@ -998,8 +1024,8 @@ pub fn solve_gle(
     )
 }
 
-/// Force-equilibrium solver with prescribed interslice `X/E` coefficients `coeffs(&fr)`
-///.
+/// Force-equilibrium solver with prescribed interslice coefficients `coeffs(&fr)`, applied to the
+/// effective interslice force: `X = a (E - face_water)`.
 fn force_method<C>(
     s: &SliceSet,
     method: LemMethod,
@@ -1012,7 +1038,8 @@ fn force_method<C>(
 where
     C: FnOnce(&Frame) -> Vec<f64>,
 {
-    let fr = Frame::new(s);
+    let mut fr = Frame::new(s);
+    fr.use_effective_interslice(s);
     let a_coeffs = coeffs(&fr);
     let nonlinear = s.materials.iter().any(|m| m.nonlinear);
     let (mut c, mut tp) = strengths_frame(s, &fr, None);
@@ -1091,7 +1118,9 @@ where
     let cohesion_force: Vec<f64> = (0..n).map(|i| c[i] * fr.l[i]).collect();
     let base_strength: Vec<f64> = (0..n).map(|i| cohesion_force[i] + np[i] * tp[i]).collect();
     let s_mob: Vec<f64> = base_strength.iter().map(|&bs| bs / f).collect();
-    let x_int: Vec<f64> = (0..=n).map(|i| a_eff[i] * e_arr[i]).collect();
+    let x_int: Vec<f64> = (0..=n)
+        .map(|i| fr.interslice_shear(i, a_eff[i], e_arr[i]))
+        .collect();
     let x_conv: Vec<f64> = x_int.iter().map(|&x| -x).collect();
     let (ty, tr) = line_of_thrust(f, &e_arr, &x_int, &fr);
 

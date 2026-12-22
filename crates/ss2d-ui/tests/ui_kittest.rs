@@ -2,7 +2,8 @@ use eframe::egui;
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use ss2d_core::{
-    examples::acads_2b_project, Annotation, AnnotationKind, LemMethod, MaterialModel, Point2,
+    examples::{acads_1c_project, acads_2b_project},
+    Annotation, AnnotationKind, LemMethod, MaterialModel, Point2,
 };
 use ss2d_optimizer::run_analysis;
 use ss2d_ui::{SlipSurfaceApp, WorkspaceMode};
@@ -192,4 +193,114 @@ fn materials_dialog_displays_model_specific_parameters_for_all_models() {
             );
         }
     }
+}
+
+/// Typing passes through "Soil 1", the name of another material, on the way to "Soil 12". The
+/// assignments of the two materials must not be merged at that moment.
+#[test]
+fn renaming_a_material_in_the_dialog_keeps_assignments() {
+    let mut app = SlipSurfaceApp::default();
+    app.load_project(acads_1c_project(), None, "Loaded ACADS 1(c)");
+    app.dialogs.materials_open = true;
+    let before = app.doc.project.clone();
+
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                app.dialogs.show_all(
+                    ui.ctx(),
+                    &mut app.doc,
+                    None,
+                    &app.worker,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    harness.run_steps(3);
+    harness.get_by_label("Soil 2").click();
+    harness.run_steps(3);
+    harness
+        .get_by(|n| {
+            n.role() == egui::accesskit::Role::TextInput && n.value().as_deref() == Some("Soil 2")
+        })
+        .focus();
+    harness.run_steps(2);
+    harness.key_press(egui::Key::End);
+    harness.key_press(egui::Key::Backspace);
+    harness.run_steps(2);
+    for ch in ["1", "2"] {
+        harness.event(egui::Event::Text(ch.to_string()));
+        harness.run_steps(2);
+    }
+
+    let project = &harness.state().doc.project;
+    assert_eq!(project.materials[1].name, "Soil 12");
+    assert_eq!(project.materials[0].name, "Soil 1");
+    for (old, new) in before.assignments.iter().zip(&project.assignments) {
+        let expected = if old.material == "Soil 2" {
+            "Soil 12"
+        } else {
+            old.material.as_str()
+        };
+        assert_eq!(new.material, expected);
+    }
+    project.validate().unwrap();
+}
+
+#[test]
+fn drawing_a_support_needs_a_support_type_and_uses_the_active_one() {
+    let mut app = SlipSurfaceApp::default();
+    app.cad.tool = ss2d_ui::cad::CadTool::DrawSupport;
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1000.0, 800.0))
+        .with_accessibility_check(false)
+        .build_ui_state(
+            |ui, app: &mut SlipSurfaceApp| {
+                ss2d_ui::modeler::show_modeler(
+                    ui,
+                    &mut app.doc,
+                    &mut app.cad,
+                    &mut app.status_message,
+                );
+            },
+            app,
+        );
+    let draw = |harness: &mut Harness<'_, SlipSurfaceApp>| {
+        for pos in [egui::pos2(400.0, 300.0), egui::pos2(500.0, 420.0)] {
+            harness.event(egui::Event::PointerMoved(pos));
+            for pressed in [true, false] {
+                harness.event(egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                harness.step();
+            }
+        }
+    };
+    harness.run_steps(2);
+    draw(&mut harness);
+    assert!(harness.state().doc.project.supports.is_empty());
+    assert!(harness.state().status_message.contains("support type"));
+
+    for name in ["Nail A", "Nail B"] {
+        harness
+            .state_mut()
+            .doc
+            .project
+            .support_types
+            .push(ss2d_core::SupportType {
+                name: name.to_string(),
+                ..Default::default()
+            });
+    }
+    harness.state_mut().cad.active_support_type_idx = 1;
+    draw(&mut harness);
+    let supports = &harness.state().doc.project.supports;
+    assert_eq!(supports.len(), 1);
+    assert_eq!(supports[0].support_type, "Nail B");
 }
