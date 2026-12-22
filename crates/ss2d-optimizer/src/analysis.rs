@@ -7,7 +7,7 @@ use indexmap::IndexMap;
 use ss2d_core::{LemMethod, NoncircularShape, Point2, Project, SlipSurfaceDef, SurfaceType};
 use ss2d_geometry::{CircularSurface, PolylineSurface, SlipSurface, SlopeGeometry};
 use ss2d_lem::text_report::{fmt_g, format_project_header, is_convex_slices};
-use ss2d_lem::{analyze_surface, SliceOptions, SolverOptions};
+use ss2d_lem::{analyze_surface, SliceOptions, SliceSet, SolverOptions};
 use ss2d_materials::build_materials;
 
 use crate::progress::{ProgressCallback, SearchStage, SearchStatus};
@@ -435,6 +435,21 @@ pub fn is_convex_surface(res: &SearchResult, tol_deg: f64) -> bool {
     is_convex_slices(&res.slices, tol_deg)
 }
 
+/// Whether the slip surface runs along the base of the model: a point 1 % of the model height
+/// below a slice base is outside every region.
+fn touches_model_base(geom: &SlopeGeometry, slices: &SliceSet) -> bool {
+    let ys = || {
+        geom.regions
+            .iter()
+            .flat_map(|r| r.polygon.exterior().coords().map(|c| c.y))
+    };
+    let height = ys().fold(f64::NEG_INFINITY, f64::max) - ys().fold(f64::INFINITY, f64::min);
+    slices.xm.iter().zip(&slices.y_base).any(|(&x, &y)| {
+        let below = Point2::new(x, y - 0.01 * height);
+        !geom.regions.iter().any(|r| r.covers(below, 0.0))
+    })
+}
+
 /// Engineering cautions and kinematic notes on analysis results.
 pub fn method_notes(results: &AnalysisResults) -> Vec<String> {
     let mut notes = Vec::new();
@@ -468,6 +483,22 @@ pub fn method_notes(results: &AnalysisResults) -> Vec<String> {
              Check that this mechanism can move kinematically; searches can be limited with 'Convex Surfaces Only'.",
             bent.join(", ")
         ));
+    }
+    if p.surfaces.surface_type != SurfaceType::User {
+        let at_base: Vec<&str> = results
+            .results
+            .iter()
+            .filter(|(_, res)| touches_model_base(&results.geometry, &res.slices))
+            .map(|(m, _)| m.display_name())
+            .collect();
+        if !at_base.is_empty() {
+            notes.push(format!(
+                "{}: the critical surface touches the model base. Deeper surfaces are not analysed: \
+                 extend the external boundary downwards if the soil continues below it. If the base is \
+                 rock, also run a non-circular search, which can follow it; circles cannot.",
+                at_base.join(", ")
+            ));
+        }
     }
     notes
 }

@@ -299,7 +299,9 @@ impl DialogHub {
                             ui.label("Tolerance:");
                             ui.add(
                                 egui::DragValue::new(&mut edited.methods.tolerance)
-                                    .speed(0.0005)
+                                    .speed(0.0001)
+                                    .min_decimals(4)
+                                    .max_decimals(6)
                                     .range(1e-6..=0.05),
                             );
                             ui.end_row();
@@ -993,15 +995,19 @@ impl DialogHub {
             });
             ui.separator();
 
-            let mut edited = doc.project.clone();
-            let pts_vec: &mut Vec<Point2> = match self.coord_target {
-                CoordTarget::External => &mut edited.external,
-                CoordTarget::WaterTable => edited.water_table.get_or_insert_with(Vec::new),
-                CoordTarget::TensionCrack => edited.tension_crack.get_or_insert_with(Vec::new),
-                CoordTarget::UserSurface => {
-                    edited.surfaces.user_surface.get_or_insert_with(Vec::new)
-                }
+            let target = self.coord_target;
+            let before = match target {
+                CoordTarget::External => doc.project.external.clone(),
+                CoordTarget::WaterTable => doc.project.water_table.clone().unwrap_or_default(),
+                CoordTarget::TensionCrack => doc.project.tension_crack.clone().unwrap_or_default(),
+                CoordTarget::UserSurface => doc
+                    .project
+                    .surfaces
+                    .user_surface
+                    .clone()
+                    .unwrap_or_default(),
             };
+            let mut pts_vec = before.clone();
 
             let mut remove_idx = None;
             egui::ScrollArea::vertical()
@@ -1041,8 +1047,17 @@ impl DialogHub {
                 }
             });
 
-            if edited != doc.project {
-                doc.edit("Edit Coordinates", |p| *p = edited);
+            if pts_vec != before {
+                doc.edit("Edit Coordinates", |p| {
+                    // An optional line without points is no line
+                    let optional = |pts: Vec<Point2>| (!pts.is_empty()).then_some(pts);
+                    match target {
+                        CoordTarget::External => p.external = pts_vec,
+                        CoordTarget::WaterTable => p.water_table = optional(pts_vec),
+                        CoordTarget::TensionCrack => p.tension_crack = optional(pts_vec),
+                        CoordTarget::UserSurface => p.surfaces.user_surface = optional(pts_vec),
+                    }
+                });
             }
         });
         self.coord_table_open = open;

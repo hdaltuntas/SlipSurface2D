@@ -285,10 +285,14 @@ pub(crate) fn search_with_context(
             status.rejected += 1;
             return Ok(PENALTY);
         };
-        let outside_limits = !(slices.x_exit >= l_rng.0 - tol_x
-            && slices.x_exit <= l_rng.1 + tol_x
-            && slices.x_entry >= r_rng.0 - tol_x
-            && slices.x_entry <= r_rng.1 + tol_x);
+        // The limits apply where the surface meets the ground, not where a tension crack cuts it
+        let (x_left, x_right) = slices
+            .ground_ends
+            .unwrap_or((slices.x_exit, slices.x_entry));
+        let outside_limits = !(x_left >= l_rng.0 - tol_x
+            && x_left <= l_rng.1 + tol_x
+            && x_right >= r_rng.0 - tol_x
+            && x_right <= r_rng.1 + tol_x);
         if !res.ok() || (st.check_admissibility && !res.admissible) || outside_limits {
             status.rejected += 1;
             return Ok(PENALTY);

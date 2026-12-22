@@ -650,3 +650,20 @@ fn regions_without_an_assignment_are_reported() {
     p.materials.truncate(1);
     assert!(SlopeGeometry::from_project(&p).unwrap().warnings.is_empty());
 }
+
+#[test]
+fn boundary_ends_in_a_large_model_are_snapped_over_a_small_gap_only() {
+    let pts = |v: &[[f64; 2]]| v.iter().map(|&p| Point2::from(p)).collect::<Vec<_>>();
+    let external = pts(&[[0.0, 0.0], [500.0, 0.0], [500.0, 100.0], [0.0, 100.0]]);
+    let build = |gap: f64| {
+        let line = pts(&[[0.0, 50.0], [500.0 - gap, 50.0]]);
+        build_regions(&external, &[line], &[], "Soil", None).unwrap()
+    };
+    let near = build(0.05);
+    assert_eq!(near.regions.len(), 2);
+    assert!(near.warnings.is_empty(), "{:?}", near.warnings);
+
+    let far = build(0.8);
+    assert_eq!(far.regions.len(), 1);
+    assert_eq!(far.warnings.len(), 1);
+}

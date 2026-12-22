@@ -24,7 +24,7 @@ pub struct SolverOptions {
 impl Default for SolverOptions {
     fn default() -> Self {
         Self {
-            tol: 0.005,
+            tol: 1e-4,
             max_iter: 75,
             interslice: IntersliceFunction::HalfSine,
             f_start: 0.5,

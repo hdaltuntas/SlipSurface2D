@@ -17,11 +17,11 @@ struct Cli {
     project: Option<PathBuf>,
 
     /// Run headless batch analysis and print plain-text summary without launching the GUI.
-    #[arg(long)]
+    #[arg(long, requires = "project")]
     batch: bool,
 
     /// Export a PDF engineering report to this path (requires `--batch`).
-    #[arg(long)]
+    #[arg(long, requires = "batch")]
     pdf: Option<PathBuf>,
 }
 
@@ -54,15 +54,12 @@ fn main() -> eframe::Result {
 
     let cli = Cli::parse();
 
-    if cli.batch {
-        let Some(path) = cli.project else {
-            eprintln!("error: --batch requires a project file path");
-            std::process::exit(2);
-        };
-        std::process::exit(run_batch(&path, cli.pdf.as_deref()));
+    if let (true, Some(path)) = (cli.batch, &cli.project) {
+        std::process::exit(run_batch(path, cli.pdf.as_deref()));
     }
 
-    let initial_path = cli.project.filter(|p| p.is_file());
+    // A path that cannot be opened is reported in the status bar
+    let initial_path = cli.project;
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -77,4 +74,19 @@ fn main() -> eframe::Result {
         native_options,
         Box::new(move |cc| Ok(Box::new(SlipSurfaceApp::new(cc, initial_path)))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn options_that_would_be_ignored_are_rejected() {
+        let ok = |args: &[&str]| Cli::try_parse_from([&["slipsurface2d"], args].concat()).is_ok();
+        assert!(ok(&[]));
+        assert!(ok(&["a.slp.json"]));
+        assert!(ok(&["--batch", "a.slp.json", "--pdf", "r.pdf"]));
+        assert!(!ok(&["a.slp.json", "--pdf", "r.pdf"]));
+        assert!(!ok(&["--batch"]));
+    }
 }

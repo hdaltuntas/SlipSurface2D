@@ -163,7 +163,7 @@ When building from source, put the arguments after `--`, for example
 Batch analysis prints the text report to stdout and messages to stderr, and returns exit code
 0 on success, 1 if the project cannot be loaded, the analysis fails, no method gives a factor of
 safety (or the chosen governing method gives none) or the PDF export fails, and 2 for invalid
-arguments. **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
+arguments (such as `--pdf` without `--batch`). **For scripts, use `slipsurface2d-cli`.** On Windows the desktop
 executable is a GUI program: `--batch` prints to the terminal it was started from, but the
 shell does not wait for a GUI program, so the prompt can come back before the report and the
 exit code is lost. `slipsurface2d-cli` is a console program, so shells wait for it and
@@ -419,7 +419,12 @@ surface against sliding (passive by default).
   searches are seeded with the critical circle of a quick circular pre-search. Search
   effort: fast / normal / fine.
 - **Slope limits:** left and right ranges for the exit and entry points, drawn on the
-  ground; optional minimum sliding-mass depth.
+  ground; optional minimum sliding-mass depth. With a tension crack they apply to the point
+  where the uncut surface would meet the ground.
+- **Model base:** surfaces that go below the external boundary are not analysed, and circles
+  are not cut off at the base (no composite surfaces). A note in the report says when the
+  critical surface touches the base; then deepen the model, or for a rock base also run a
+  non-circular search.
 - The **computing dialog** reports the method (i/n), the current stage, generation,
   surfaces evaluated / valid / rejected, lowest and last FS and elapsed / estimated remaining
   time. The computation runs in the background and can be cancelled at any time.

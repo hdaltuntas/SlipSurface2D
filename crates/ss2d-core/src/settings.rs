@@ -165,7 +165,7 @@ fn default_n_slices() -> usize {
     50
 }
 fn default_tolerance() -> f64 {
-    0.005
+    1e-4
 }
 fn default_max_iter() -> usize {
     75
