@@ -1,4 +1,4 @@
-# Unreleased
+# SlipSurface2D 0.1.3
 
 - **Switching a material back from an undrained model** turns *Use water table* on again. It
   stayed off, so the pore pressure was zero and the FS too high. Check the box on materials
