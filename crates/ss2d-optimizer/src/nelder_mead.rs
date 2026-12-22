@@ -95,8 +95,8 @@ where
             if df > max_df {
                 max_df = df;
             }
-            for j in 0..n {
-                let dx = (sim[idx][j] - sim[best][j]).abs();
+            for (x, x_best) in sim[idx].iter().zip(&sim[best]) {
+                let dx = (x - x_best).abs();
                 if dx > max_dx {
                     max_dx = dx;
                 }

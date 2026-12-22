@@ -242,8 +242,8 @@ impl Frame {
             let mut grad = vec![0.0; n];
             grad[0] = (self.ytop[1] - self.ytop[0]) / (self.xm[1] - self.xm[0]);
             grad[n - 1] = (self.ytop[n - 1] - self.ytop[n - 2]) / (self.xm[n - 1] - self.xm[n - 2]);
-            for i in 1..n - 1 {
-                grad[i] = (self.ytop[i + 1] - self.ytop[i - 1]) / (self.xm[i + 1] - self.xm[i - 1]);
+            for (i, g) in grad.iter_mut().enumerate().take(n - 1).skip(1) {
+                *g = (self.ytop[i + 1] - self.ytop[i - 1]) / (self.xm[i + 1] - self.xm[i - 1]);
             }
             grad
         } else {

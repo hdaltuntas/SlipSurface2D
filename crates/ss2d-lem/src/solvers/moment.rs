@@ -142,10 +142,10 @@ pub fn strength_for_slices(s: &SliceSet, sigma_n: &[f64]) -> (Vec<f64>, Vec<f64>
     let n = s.n();
     let mut c = Vec::with_capacity(n);
     let mut tp = Vec::with_capacity(n);
-    for i in 0..n {
+    for (i, &sigma_n_eff) in sigma_n.iter().enumerate().take(n) {
         let mat = &s.materials[s.mat_idx[i]];
         let ctx = StrengthContext {
-            sigma_n_eff: sigma_n[i],
+            sigma_n_eff,
             sigma_v_eff: if mat.uses_vertical_stress {
                 Some(s.sigma_v_eff[i])
             } else {
